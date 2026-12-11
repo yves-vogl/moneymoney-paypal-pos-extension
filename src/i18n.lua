@@ -50,7 +50,7 @@ local STRINGS = {
     ["credential.update_check.label"]       = "Update-Check",
     ["credential.update_check.description"] =
       "Auf neue Releases pr\xc3\xbcfen (1x t\xc3\xa4glich, api.github.com). "
-      .. "Leer = aktiv. \"aus\"/\"off\"/\"false\" = deaktiviert.",
+      .. "Leer = aus. \"ein\"/\"ja\" = aktiv.",
     ["update.available"]          = "Update verf\xc3\xbcgbar: %s (aktuelle Version: %s) \xe2\x80\x94 %s",
     ["update.available_nolink"]   = "Update verf\xc3\xbcgbar: %s (aktuelle Version: %s)",
     ["update.up_to_date"]         = "Extension ist aktuell (Version %s)",
@@ -100,7 +100,7 @@ local STRINGS = {
     -- Phase 7: optional update-check + opt-out credential field
     ["credential.update_check.label"]       = "Update check",
     ["credential.update_check.description"] =
-      "Check for new releases (once per day, api.github.com). Empty = on. \"off\"/\"false\" = disabled.",
+      "Check for new releases (once per day, api.github.com). Empty = off. \"on\"/\"yes\" = enabled.",
     ["update.available"]          = "Update available: %s (current: %s) \xe2\x80\x94 %s",
     ["update.available_nolink"]   = "Update available: %s (current: %s)",
     ["update.up_to_date"]         = "Extension is up to date (version %s)",
