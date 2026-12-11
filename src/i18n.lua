@@ -40,6 +40,8 @@ local STRINGS = {
     ["error.invalid_grant"]       = "Anmeldung fehlgeschlagen: API-Key wurde abgelehnt.",
     ["error.network"]             = "Netzwerkfehler: %s",
     ["error.rate_limit"]          = "Anfragelimit erreicht — bitte später erneut versuchen.",
+    ["error.session_expired"]     =
+      "Sitzung abgelaufen \xe2\x80\x94 bitte den Abruf erneut starten.",
     -- Plan 05-02: Phase-5 resilience error strings (D-69 shrunk per RESEARCH §6 — only 2 new keys)
     ["error.server_busy"]         =
       "PayPal-POS-Server zurzeit nicht erreichbar \xe2\x80\x94 bitte sp\xc3\xa4ter erneut versuchen.",
@@ -91,6 +93,8 @@ local STRINGS = {
     ["error.invalid_grant"]       = "Login failed: API key was rejected.",
     ["error.network"]             = "Network error: %s",
     ["error.rate_limit"]          = "Rate limit reached — please retry later.",
+    ["error.session_expired"]     =
+      "Session expired \xe2\x80\x94 please run the refresh again.",
     -- Plan 05-02: Phase-5 resilience error strings (English fallback parity, I18N-02)
     ["error.server_busy"]         =
       "PayPal POS server unavailable \xe2\x80\x94 please retry later.",

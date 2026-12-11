@@ -345,7 +345,8 @@ describe("RefreshAccount idempotency (TEST-03 / SALE-02 / SALE-05 / D-39)", func
     -- in the expected 90-day window (anything OLDER than now would violate
     -- the clamp; anything NEWER would indicate state pollution from refresh N).
     local found_purchase_url = false
-    local ninety_days_ago_iso = os.date("!%Y-%m-%dT", os.time() - 90 * 86400)
+    local ninety_days_ago_iso = os.date("!%Y-%m-%dT%H%%3A",
+      M_mapping.berlin_day_start_utc(os.time() - 90 * 86400))
     for _, req in ipairs(Mocks._captured_requests) do
       if type(req.url) == "string"
           and req.url:find("purchase.izettle.com/purchases/v2", 1, true) then
@@ -360,7 +361,7 @@ describe("RefreshAccount idempotency (TEST-03 / SALE-02 / SALE-05 / D-39)", func
       "ERR-04 retry / refresh N+1: at least one purchase.izettle.com request expected")
   end)
 
-  it("RefreshAccount returns German error.network string when cached_token is nil (D-41)", function()
+  it("RefreshAccount returns German error.session_expired string when cached_token is nil (D-41 / MM-C-10)", function()
     -- Deliberately do NOT call seed_token — LocalStorage has no entry for org-no-token.
     -- Queue a fixture defensively in case the implementation tries a fetch anyway.
     local raw = Fixtures.load("purchases/purchase_simple_sale")
@@ -369,9 +370,9 @@ describe("RefreshAccount idempotency (TEST-03 / SALE-02 / SALE-05 / D-39)", func
     local account = { accountNumber = "org-no-token", currency = "EUR", balance = 0 }
     local result = RefreshAccount(account, 0)
 
-    local expected = M_i18n.t("error.network", "—")
+    local expected = M_i18n.t("error.session_expired")
     assert.equals(expected, result,
-      "RefreshAccount must return the German error.network string when token is nil (D-41)")
+      "RefreshAccount must return the German error.session_expired string when token is nil (D-41)")
   end)
 
 end)
