@@ -5,10 +5,16 @@ name: Lua toolchain audit
 # Why this workflow exists
 # ------------------------
 # Dependabot has no LuaRocks ecosystem, so the pins in
-# moneymoney-paypal-pos-extension-dev-1.rockspec would otherwise never move
-# and nobody would be told when they went stale. GitHub Actions and the Python
-# CI toolchain are covered by Dependabot (.github/dependabot.yml); this
-# workflow is the equivalent coverage for the remaining dependency surface.
+# moneymoney-paypal-pos-extension-dev-1.rockspec and the transitive set frozen
+# in luarocks.lock would otherwise never move and nobody would be told when
+# they went stale. GitHub Actions and the Python CI toolchain are covered by
+# Dependabot (.github/dependabot.yml); this workflow is the equivalent coverage
+# for the remaining dependency surface.
+#
+# What is audited: every rock recorded in luarocks.lock (the four direct pins
+# plus the transitive rocks busted, luacheck and luacov pull in), each marked
+# direct or transitive. The run also fails if a direct pin and the lock
+# disagree, which means the lock was not regenerated after a pin bump.
 #
 # Scope and honest limits
 # -----------------------
@@ -32,6 +38,7 @@ on:
   push:
     paths:
       - "moneymoney-paypal-pos-extension-dev-1.rockspec"
+      - "luarocks.lock"
       - ".github/workflows/lua-toolchain-audit.yml"
   workflow_dispatch:
 
@@ -65,44 +72,79 @@ jobs:
       - name: Set up LuaRocks
         uses: leafo/gh-actions-luarocks@1c4a92caecc8f6850f673cbadfd57b3e555417ce # v6.1.1
 
-      - name: Compare pinned versions against luarocks.org
+      - name: Compare locked toolchain against luarocks.org
         id: audit
         run: |
           set -euo pipefail
           ROCKSPEC=moneymoney-paypal-pos-extension-dev-1.rockspec
+          LOCKFILE=luarocks.lock
           # Scratch file, not written into the working tree — a stray
           # artifact here would show up as an untracked repo change.
-          PINS="$(mktemp)"
-          trap 'rm -f "$PINS"' EXIT
+          ROWS="$(mktemp)"
+          trap 'rm -f "$ROWS"' EXIT
 
-          # Pull the pinned "<name> == <version>" dependency lines out of the
-          # rockspec. `lua` reads the manifest rather than grep, so the parse
-          # cannot drift from what LuaRocks itself would resolve.
-          lua -e '
-            local env = {}
-            local chunk = assert(loadfile("'"$ROCKSPEC"'", "t", env))
-            chunk()
-            for _, dep in ipairs(env.dependencies or {}) do
-              local name, version = dep:match("^(%S+)%s*==%s*(%S+)$")
-              if name then print(name .. " " .. version) end
+          # Emit "<name> <locked version> <direct|transitive>" for every rock in
+          # luarocks.lock. `lua` reads both files rather than grep, so the parse
+          # cannot drift from what LuaRocks itself would resolve. The lock is a
+          # plain `return { dependencies = { name = "version", ... } }` table.
+          # A direct pin that is missing from, or differs in, the lock is a hard
+          # failure: it means the lock was not regenerated after a pin bump.
+          lua - "$ROCKSPEC" "$LOCKFILE" > "$ROWS" <<'LUA'
+          local env = {}
+          assert(loadfile(arg[1], "t", env))()
+          local pins = {}
+          for _, dep in ipairs(env.dependencies or {}) do
+            local name, version = dep:match("^(%S+)%s*==%s*(%S+)$")
+            if name then pins[name] = version end
+          end
+
+          local lock = assert(loadfile(arg[2], "t", {}))()
+          local locked = lock.dependencies or {}
+
+          local failed = false
+          for name, version in pairs(pins) do
+            if locked[name] ~= version then
+              io.stderr:write(string.format(
+                "FAIL: %s pinned %s in the rockspec but locked as %s\n",
+                name, version, tostring(locked[name])))
+              failed = true
             end
-          ' > "$PINS"
+          end
+          if failed then os.exit(1) end
 
-          if [ ! -s "$PINS" ]; then
-            echo "FAIL: no pinned dependencies parsed from ${ROCKSPEC}"
+          local names = {}
+          for name in pairs(locked) do
+            -- "lua" is the interpreter pseudo-rock LuaRocks records; it is not
+            -- a published rock and has nothing to compare against.
+            if name ~= "lua" then names[#names + 1] = name end
+          end
+          table.sort(names)
+          for _, name in ipairs(names) do
+            print(name, locked[name], pins[name] and "direct" or "transitive")
+          end
+          LUA
+
+          if [ ! -s "$ROWS" ]; then
+            echo "FAIL: no locked dependencies parsed from ${LOCKFILE}"
             exit 1
           fi
-          echo "Pinned toolchain:"
-          cat "$PINS"
+          echo "Locked toolchain:"
+          cat "$ROWS"
 
           DRIFT=""
-          while read -r NAME PINNED; do
+          TOTAL=0
+          while read -r NAME LOCKED KIND; do
+            TOTAL=$((TOTAL + 1))
             # `luarocks search --porcelain` emits: <name>\t<version>\t<type>\t<repo>
+            # Only plain numeric releases (<n>[.<n>]...-<revision>) are candidates.
+            # Development and pre-release rockspecs (scm-1, dev-1, 3.0.rc-1, ...)
+            # sort above every release under `sort -V` and would read as
+            # permanent drift: lua_cliargs 3.0.rc-1 vs the locked 3.0.2-1 did.
             # `|| true` keeps a transient luarocks.org failure from aborting the
             # whole audit under `set -euo pipefail` — an unresolvable rock is
-            # reported as a WARN below instead of killing the run.
+            # reported as a WARN below instead.
             LATEST=$(luarocks search --porcelain "$NAME" 2>/dev/null \
-              | awk -v n="$NAME" '$1 == n && $3 == "rockspec" { print $2 }' \
+              | awk -v n="$NAME" '$1 == n && $3 == "rockspec" && $2 ~ /^[0-9]+(\.[0-9]+)*-[0-9]+$/ { print $2 }' \
               | sort -V | tail -1 || true)
 
             if [ -z "$LATEST" ]; then
@@ -110,22 +152,24 @@ jobs:
               continue
             fi
 
-            if [ "$LATEST" != "$PINNED" ]; then
-              echo "DRIFT: ${NAME} pinned ${PINNED}, latest ${LATEST}"
-              DRIFT="${DRIFT}- \`${NAME}\`: pinned **${PINNED}**, latest **${LATEST}**"$'\n'
+            if [ "$LATEST" != "$LOCKED" ]; then
+              echo "DRIFT: ${NAME} (${KIND}) locked ${LOCKED}, latest ${LATEST}"
+              DRIFT="${DRIFT}- \`${NAME}\` (${KIND}): locked **${LOCKED}**, latest **${LATEST}**"$'\n'
             else
-              echo "OK: ${NAME} ${PINNED} is current"
+              echo "OK: ${NAME} (${KIND}) ${LOCKED} is current"
             fi
-          done < "$PINS"
+          done < "$ROWS"
 
           {
             echo "## Lua toolchain audit"
+            echo "Audited ${TOTAL} locked rocks from \`${LOCKFILE}\`."
+            echo ""
             if [ -n "$DRIFT" ]; then
               echo "Drift detected:"
               echo ""
               echo "$DRIFT"
             else
-              echo "All pins current."
+              echo "All locked rocks current."
             fi
           } >> "$GITHUB_STEP_SUMMARY"
 
@@ -148,16 +192,22 @@ jobs:
 
           BODY=$(cat <<EOF
           The weekly Lua toolchain audit found newer published versions than the
-          pins in \`moneymoney-paypal-pos-extension-dev-1.rockspec\`:
+          rocks locked in \`luarocks.lock\` (direct pins live in
+          \`moneymoney-paypal-pos-extension-dev-1.rockspec\`):
 
           ${DRIFT}
 
           LuaRocks is not covered by Dependabot, so this bump is manual. To act on it:
 
-          1. Edit the pin(s) in \`moneymoney-paypal-pos-extension-dev-1.rockspec\`.
-          2. Run \`luarocks install --only-deps moneymoney-paypal-pos-extension-dev-1.rockspec\`,
-             then \`luacheck .\` and \`busted --coverage spec/\` locally.
-          3. Open a PR and let CI confirm the suite is still green at >= 85 % coverage.
+          1. For a direct rock, edit its pin in \`moneymoney-paypal-pos-extension-dev-1.rockspec\`.
+             A transitive rock only moves when the lock is regenerated and its
+             parent's version constraint allows the newer version; otherwise a
+             newer direct pin has to pull it in.
+          2. Regenerate the lock in a clean tree: remove the old \`luarocks.lock\`, run
+             \`luarocks install --tree <empty-dir> --only-deps --pin moneymoney-paypal-pos-extension-dev-1.rockspec\`
+             and commit the resulting \`luarocks.lock\`.
+          3. Run \`luacheck .\` and \`busted --coverage spec/\` against that tree.
+          4. Open a PR and let CI confirm the suite is still green at >= 85 % coverage.
 
           Note: this is a freshness signal, not a vulnerability report — there is no
           CVE feed for LuaRocks (see the rockspec header). Read the upstream release
