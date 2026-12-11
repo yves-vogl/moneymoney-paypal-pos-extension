@@ -166,6 +166,13 @@ function RefreshAccount(account, since) -- luacheck: ignore 431
   --   (a) math.huge crashing os.date() ("number has no integer representation")
   --   (b) future timestamps producing a startDate that returns zero purchases.
   effective_since = math.min(effective_since, os.time())
+  -- MM-C-06 / MM-C-04: floor the window start to Europe/Berlin local midnight
+  -- as an integer UTC POSIX timestamp. The integer keeps os.date() from raising
+  -- on a fractional `since`; the whole-day start keeps the first day's fee
+  -- aggregate (amount + purpose) identical across refreshes with different
+  -- intra-day `since` values. Both the purchases and the finance fetch below
+  -- receive this value.
+  effective_since = M_mapping.berlin_day_start_utc(effective_since)
 
   -- Log line: only first 8 chars of orgUuid (ACCT-04 multi-merchant privacy)
   -- and the effective_since integer. Bearer is NEVER logged (T-03-W4-01 / SEC-03).
@@ -174,10 +181,11 @@ function RefreshAccount(account, since) -- luacheck: ignore 431
 
   -- Step 2: obtain Bearer token from cache (D-41 nil-token guard).
   -- No re-auth from RefreshAccount — if the token is absent or expired,
-  -- return German error.network so MoneyMoney shows a clean message.
+  -- return the German error.session_expired message (MM-C-10) asking the user
+  -- to start the refresh again; InitializeSession2 mints a fresh token.
   local bearer = M_auth.cached_token(orgUuid)
   if not bearer then
-    return M_i18n.t("error.network", "\xe2\x80\x94")
+    return M_i18n.t("error.session_expired")
   end
 
   -- Step 4: fetch all purchases via paginated cursor loop.

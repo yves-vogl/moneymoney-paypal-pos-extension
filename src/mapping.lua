@@ -415,6 +415,29 @@ function M_mapping.berlin_local_date(iso_ts)
   return _berlin_local_date(iso_ts)
 end
 
+-- M_mapping.berlin_day_start_utc(utc_posix) -> integer
+-- UTC POSIX instant of Europe/Berlin local 00:00 on the calendar day that
+-- contains utc_posix. The input is floored first, so a fractional timestamp
+-- is safe. Used to anchor the refresh window to a whole Berlin day (MM-C-04).
+--
+-- DST-correct: the offset at local midnight can differ from the offset at
+-- utc_posix on the switch days (last Sunday of March / October, switch at
+-- 01:00 UTC = 02:00/03:00 local). Midnight never falls inside the switch gap
+-- or overlap, so exactly one of the two candidate offsets is consistent with
+-- _to_berlin_local_time evaluated at the candidate instant.
+function M_mapping.berlin_day_start_utc(utc_posix)
+  local utc = math.floor(utc_posix)
+  local wall = _to_berlin_local_time(utc)          -- Berlin wall clock, as if UTC
+  local wall_midnight = wall - (wall % 86400)
+  for _, offset in ipairs({7200, 3600}) do
+    local candidate = wall_midnight - offset
+    if _to_berlin_local_time(candidate) - candidate == offset then
+      return candidate
+    end
+  end
+  return wall_midnight - 3600  -- unreachable for a consistent DST table
+end
+
 -- ---------------------------------------------------------------------------
 -- Public functions
 -- ---------------------------------------------------------------------------

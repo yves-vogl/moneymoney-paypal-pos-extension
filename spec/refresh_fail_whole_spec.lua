@@ -267,7 +267,8 @@ describe("RefreshAccount fail-whole-refresh (ERR-06 / D-66 / ADR-0005 Invariant 
     -- Verify the purchase URL on the FIRST captured call carries the expected
     -- 90-day-ago prefix so any future regression that advances `since`
     -- silently surfaces here.
-    local ninety_days_ago_iso = os.date("!%Y-%m-%dT", os.time() - 90 * 86400)
+    local ninety_days_ago_iso = os.date("!%Y-%m-%dT%H%%3A",
+      M_mapping.berlin_day_start_utc(os.time() - 90 * 86400))
     local first_purchase_url = nil
     for _, req in ipairs(Mocks._captured_requests) do
       if type(req.url) == "string"
