@@ -41,6 +41,9 @@
 --     rm -f luarocks.lock
 --     luarocks install --tree <empty-dir> --only-deps --pin \
 --         moneymoney-paypal-pos-extension-dev-1.rockspec
+-- If the generating LuaRocks wrote a `lua = "<version>"` entry (the interpreter
+-- pseudo-rock), delete that line before committing: LuaRocks 3.13.0 in CI
+-- rejects it ("Rock lua 5.4-1 is already provided by VM").
 -- A stale lock fails the audit workflow, which cross-checks every pin below
 -- against it.
 --

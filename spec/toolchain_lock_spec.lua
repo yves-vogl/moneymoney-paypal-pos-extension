@@ -148,6 +148,19 @@ describe("MM-CI-09: luarocks.lock pins the transitive Lua toolchain", function()
     end
   end)
 
+  it("has no `lua` interpreter pseudo-rock entry", function()
+    -- Regression guard. LuaRocks 3.8.0 writes `lua = "5.4-1"` into the lock;
+    -- LuaRocks 3.13.0 (CI) then fails the install at the root rock with:
+    --   moneymoney-paypal-pos-extension dev-1 is pinned to lua 5.4-1 (not installed)
+    --   Error: Could not satisfy dependency lua 5.4-1: Rock lua 5.4-1 is
+    --   already provided by VM or via 'rocks_provided' in the config file.
+    -- Delete that line after regenerating the lock.
+    local lock = load_lock().dependencies
+    assert.is_nil(lock.lua,
+      "MM-CI-09: " .. LOCKFILE .. " pins the interpreter as lua = " ..
+      tostring(lock.lua) .. "; remove that entry, LuaRocks 3.13.0 rejects it.")
+  end)
+
   it("is documented in the rockspec header together with the regenerate step", function()
     local header = read_file(ROCKSPEC)
     assert.is_truthy(header:find(LOCKFILE, 1, true),

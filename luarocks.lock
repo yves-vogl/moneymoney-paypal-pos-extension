@@ -4,7 +4,6 @@ return {
       busted = "2.3.0-1",
       datafile = "0.11-1",
       dkjson = "2.11-1",
-      lua = "5.4-1",
       ["lua-term"] = "0.8-1",
       lua_cliargs = "3.0.2-1",
       luacheck = "1.2.0-1",
