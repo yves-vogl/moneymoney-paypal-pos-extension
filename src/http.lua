@@ -80,7 +80,7 @@ end
 --   Integer seconds only (HTTP-date silently degrades to default).
 --   Negative values rejected (Pitfall §1 — "Retry-After: -5" must not become MM.sleep(-5)).
 --   Capped at _RETRY_AFTER_CAP (60s) to stay within MM per-call timeout.
---   Checks BOTH "Retry-After" and "retry-after" casing (server middleware varies).
+--   Header name is matched case-insensitively (server middleware varies; MM-C-18).
 -- 05-06 fix-batch (S-04): strict digit-only precheck. Lua's bare tonumber()
 -- accepts hex literals (`0x10` -> 16) and leading/trailing whitespace, which
 -- bypass the developer's mental model "RFC 7231 delta-seconds only". The
@@ -89,7 +89,14 @@ end
 -- default per Carve-out 2.
 local function _parse_retry_after(resp_headers)
   if type(resp_headers) ~= "table" then return nil end
-  local raw = resp_headers["Retry-After"] or resp_headers["retry-after"]
+  -- MM-C-18: header names are case-insensitive (RFC 9110 5.1); scan all keys.
+  local raw = nil
+  for k, v in pairs(resp_headers) do
+    if type(k) == "string" and k:lower() == "retry-after" then
+      raw = v
+      break
+    end
+  end
   if raw == nil then return nil end
   -- Strict digit-only precheck (S-04). tostring() handles numeric headers
   -- that some MoneyMoney versions or proxies may pass through.
@@ -136,7 +143,9 @@ end
 -- Contract (in priority order):
 --   parsed.error == "invalid_grant"   | "invalid_request"             -> 400
 --   parsed.error == "invalid_client"  | "unauthorized_client"          -> 401
---   parsed.error == "rate_limit"                                       -> 429 (H-01)
+--   parsed.error == "unauthorized"    | "invalid_token"                -> 401 (MM-C-02: revoked/expired bearer)
+--   parsed.error == "insufficient_scope" | "access_denied"             -> 403 (MM-C-02)
+--   parsed.error == "rate_limit"                                      -> 429 (H-01)
 --   parsed.error == "service_unavailable" | "temporarily_unavailable"  -> 503 (Phase-5 fix-batch S-02)
 --   parsed.error == "server_error" | "internal_error" | "backend_error"-> 500 (Phase-5 fix-batch S-02)
 --   parsed.error == "server_busy"                                      -> 599 (Phase-5 fix-batch S-02)
@@ -158,6 +167,14 @@ function M_http._infer_status(parsed)
     end
     if parsed.error == "invalid_client" or parsed.error == "unauthorized_client" then
       return 401
+    end
+    -- MM-C-02: Zettle's documented revoked/expired-token body is
+    -- {"error":"unauthorized"}; RFC 6750 uses "invalid_token".
+    if parsed.error == "unauthorized" or parsed.error == "invalid_token" then
+      return 401
+    end
+    if parsed.error == "insufficient_scope" or parsed.error == "access_denied" then
+      return 403
     end
     if parsed.error == "rate_limit" then
       return 429

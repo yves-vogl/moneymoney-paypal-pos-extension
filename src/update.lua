@@ -1,7 +1,13 @@
 -- src/update.lua
--- Phase 7 / D-83: optional Github-Release update check.
+-- Phase 7 / D-83: optional Github-Release update check (OPT-IN).
 --
--- On the first RefreshAccount per UTC-day, perform ONE HTTPS GET against
+-- Maintainer decision 2026-12-11: the check is OFF by default. It only runs
+-- when the user types "ein" / "an" / "on" / "true" / "1" / "ja" / "yes" into
+-- the optional second credential field "Update-Check" (stored in
+-- M_update.OPT_IN by InitializeSession2). RefreshAccount runs it AFTER the
+-- data fetch, inside pcall, so a GitHub outage never affects the refresh.
+--
+-- When enabled, on the first RefreshAccount per UTC-day, perform ONE HTTPS GET against
 -- `api.github.com/repos/<repo>/releases/latest`, compare the latest tag_name
 -- against this build's __VERSION_TAG__ literal, and surface a German status
 -- line via MM.printStatus when a newer stable release is available.
@@ -14,8 +20,11 @@
 --     unauthenticated REST call).
 --   * Dev builds (__VERSION_TAG__ resolves to "DEV") suppress the check
 --     entirely — no spurious "0.0 → 1.0.0" suggestions for local builds.
---   * User opt-out: if the optional second credential field "Update-Check"
---     contains "aus" / "off" / "false" / "0", the check is skipped.
+--   * Opt-in: without an explicit enable token (see _is_enabled) NO request
+--     to api.github.com is ever made.
+--   * The release URL shown to the user is accepted only if it points into
+--     this project's GitHub repository (MM-C-12); otherwise the notice is
+--     shown without a link.
 --
 -- The egress allowlist gate in ci.yml is extended to permit api.github.com.
 
@@ -54,12 +63,31 @@ do
     return l[3] > c[3]
   end
 
-  -- Returns true iff the user disabled the check via the optional credential.
-  function M_update._is_disabled(opt_out_value)
-    if type(opt_out_value) ~= "string" then return false end
-    local lower = opt_out_value:lower():gsub("^%s+", ""):gsub("%s+$", "")
-    return lower == "aus" or lower == "off" or lower == "false" or lower == "0"
-      or lower == "no" or lower == "nein"
+  -- Returns true iff the user explicitly enabled the check via the optional
+  -- credential field. nil / empty / anything else means DISABLED (opt-in).
+  function M_update._is_enabled(opt_in_value)
+    if type(opt_in_value) ~= "string" then return false end
+    local lower = opt_in_value:lower():gsub("^%s+", ""):gsub("%s+$", "")
+    return lower == "ein" or lower == "an" or lower == "on" or lower == "true"
+      or lower == "1" or lower == "ja" or lower == "yes"
+  end
+
+  -- MM-C-12: the remote html_url is attacker-influenced data (GitHub API
+  -- response, or the LocalStorage cache). Only URLs inside this project's
+  -- repository are shown; everything else is dropped (notice without link).
+  local URL_PREFIX = "^https://github%.com/yves%-vogl/moneymoney%-paypal%-pos%-extension/"
+  function M_update._safe_url(url)
+    if type(url) == "string" and url:match(URL_PREFIX) then return url end
+    return ""
+  end
+
+  -- Builds the German notice; link-less variant when the url is not safe.
+  function M_update._notice(latest_tag, current_tag, url)
+    local safe = M_update._safe_url(url)
+    if safe == "" then
+      return string.format(M_i18n.t("update.available_nolink"), latest_tag, current_tag)
+    end
+    return string.format(M_i18n.t("update.available"), latest_tag, current_tag, safe)
   end
 
   -- ------------------------------------------------------------------------
@@ -122,7 +150,7 @@ do
   end
 
   -- ------------------------------------------------------------------------
-  -- Orchestration — called from RefreshAccount at the very start.
+  -- Orchestration — called from RefreshAccount AFTER the data fetch succeeded.
   -- Returns either nil (no notice) or a formatted German status string ready
   -- for MM.printStatus.
   -- ------------------------------------------------------------------------
@@ -132,7 +160,7 @@ do
     local current_tag = opts.current_tag or M_update.CURRENT_TAG
     if type(current_tag) ~= "string" or current_tag == "DEV" then return nil end
     if not M_update._parse_tag(current_tag) then return nil end
-    if M_update._is_disabled(opts.opt_out) then return nil end
+    if not M_update._is_enabled(opts.opt_in) then return nil end
 
     local now = (type(opts.now_unix) == "number") and opts.now_unix or os.time()
     local entry = M_update._cache_read()
@@ -141,11 +169,7 @@ do
     if M_update._cache_is_fresh(entry, now) then
       if entry.latest_tag
         and M_update._is_newer(current_tag, entry.latest_tag) then
-        return string.format(
-          M_i18n.t("update.available"),
-          entry.latest_tag, current_tag,
-          entry.html_url or ""
-        )
+        return M_update._notice(entry.latest_tag, current_tag, entry.html_url)
       end
       return nil
     end
@@ -168,6 +192,7 @@ do
       return nil
     end
 
+    html_url = M_update._safe_url(html_url)
     M_update._cache_write({
       checked_at = now,
       latest_tag = latest_tag,
@@ -175,10 +200,7 @@ do
     })
 
     if M_update._is_newer(current_tag, latest_tag) then
-      return string.format(
-        M_i18n.t("update.available"),
-        latest_tag, current_tag, html_url or ""
-      )
+      return M_update._notice(latest_tag, current_tag, html_url)
     end
     return nil
   end

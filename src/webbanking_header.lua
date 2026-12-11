@@ -35,7 +35,8 @@ WebBanking{
   -- D-19: API-key model uses InitializeSession2's credentials array; the
   -- declaration below names the field "API-Key" in the MoneyMoney login
   -- dialog (replacing the default Benutzername/Passwort fallback).
-  -- D-83: optional second field lets the user opt out of the update check.
+  -- D-83: optional second field lets the user opt in to the update check
+  -- (off by default since v1.0.2).
   credentials = {
     {
       label       = "API-Key",
@@ -44,7 +45,7 @@ WebBanking{
     },
     {
       label       = "Update-Check",
-      description = "Auf neue Releases prüfen (1x täglich). Leer = aktiv. \"aus\"/\"off\"/\"false\" = deaktiviert.",
+      description = "Auf neue Releases prüfen (1x täglich, api.github.com). Leer = aus. \"ein\"/\"ja\" = aktiv.",
       secret      = false,
     },
   },

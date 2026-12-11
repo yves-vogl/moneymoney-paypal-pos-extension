@@ -96,7 +96,7 @@ describe("WebBanking{} registration table (shipped artifact)", function()
     assert.is_string(field.description)
   end)
 
-  it("declares the Update-Check opt-out field second and does not mark it secret", function()
+  it("declares the Update-Check opt-in field second and does not mark it secret", function()
     local field = _WebBanking_received.credentials[2]
     assert.are.equal("Update-Check", field.label)
     assert.is_false(field.secret)
