@@ -29,17 +29,30 @@ local BANNER        = "-- paypal-pos amalgamated artifact — do not edit by han
 local SENTINEL      = "-- paypal-pos build: complete\n"
 
 -- ---------------------------------------------------------------------------
--- Sandbox-banned patterns (H8) — matched against non-comment source lines
+-- Sandbox-banned identifiers (H8)
 -- ---------------------------------------------------------------------------
+-- The gate runs on lexer output (tools/lua_strip.lua): comments are removed and
+-- string literals are replaced by a placeholder, so neither can hide or fake a
+-- violation. It matches identifier tokens, not call syntax, so `require"x"`,
+-- `local r = require`, `_G["require"]` and `load(...)` are all caught.
+-- Member selectors (`t.load`, `t:debug()`) are not bare identifiers and pass.
+-- luacheck with the restricted `mm_sandbox` std (.luacheckrc) is the primary
+-- H8 gate; this one is the build-time backstop. It also rejects every `_ENV`
+-- identifier: luacheck reports reads of the global `_ENV` (W113) but not a
+-- `local _ENV = ...` rebinding or an `_ENV` parameter.
 
-local BANNED_CALLS = {
-  "require%(",
-  "dofile%(",
-  "loadfile%(",
-  "io%.open%(",
-  "os%.execute%(",
-  "io%.popen%(",
+local BANNED_IDENTIFIERS = {
+  require = true, dofile = true, loadfile = true, load = true,
+  loadstring = true, io = true, _G = true, _ENV = true, debug = true,
+  package = true, getfenv = true, setfenv = true,
 }
+
+-- `os.<member>` is rejected except for these members (ADR-0003 exception:
+-- os.time / os.date are used by the refresh window and log timestamps).
+local ALLOWED_OS_MEMBERS = { time = true, date = true }
+
+local SCRIPT_DIR = (arg and arg[0] and arg[0]:match("^(.*)/[^/]*$")) or "tools"
+local lua_strip  = dofile(SCRIPT_DIR .. "/lua_strip.lua")
 
 -- ---------------------------------------------------------------------------
 -- Helpers
@@ -91,16 +104,33 @@ end
 --   1. $GITHUB_REF_NAME (CI / release.yml provides the tag name verbatim)
 --   2. `git describe --tags --exact-match` (local build at a tagged commit)
 --   3. `dev-<short-sha>` fallback (local build at an untagged commit)
+-- MM-C-13: only strict release tags are accepted in tiers 1 and 2:
+--   ^v%d+%.%d+%.%d+$  or  ^v%d+%.%d+%.%d+%-rc%.%d+$
+-- (the patterns release.yml triggers on). When GITHUB_REF_TYPE says the ref is
+-- a tag and its name fails the check, the build aborts: a malformed tag must
+-- never be silently downgraded to a dev build nor reach the artifact.
 -- The returned string is then mapped to a Lua-numeric literal by
--- version_to_number_string(). Only values matching `^v%d+%.%d+` map to a
--- non-zero numeric; everything else (dev-... / unknown / empty) maps to 0.00
--- so a release.yml build that forgets to pass the tag never ships a fake
--- numeric. BUILD-04's GPG-signed-tag gate at release.yml job 1 is the
--- complementary guard against shipping a 0.00 artifact.
+-- version_to_number_string(). Everything that is not a strict tag (dev-... /
+-- unknown / empty) maps to 0.00 so a release.yml build that forgets to pass
+-- the tag never ships a fake numeric. BUILD-04's GPG-signed-tag gate at
+-- release.yml job 1 is the complementary guard against shipping 0.00.
+local function is_release_tag(s)
+  if type(s) ~= "string" then return false end
+  return s:match("^v%d+%.%d+%.%d+$") ~= nil
+    or s:match("^v%d+%.%d+%.%d+%-rc%.%d+$") ~= nil
+end
+
 local function resolve_version_string()
   -- Tier 1: CI env (release.yml sets this implicitly when triggered by tag push)
   local env = os.getenv("GITHUB_REF_NAME")
-  if env and env:match("^v%d") then
+  if os.getenv("GITHUB_REF_TYPE") == "tag" and not is_release_tag(env) then
+    -- Only the name's shape is reported, never spliced anywhere else.
+    io.stderr:write(string.format(
+      "BUILD ERROR: tag %q is not a release tag (expected vMAJOR.MINOR.PATCH or vMAJOR.MINOR.PATCH-rc.N)\n",
+      tostring(env)))
+    os.exit(1)
+  end
+  if is_release_tag(env) then
     return env
   end
 
@@ -109,7 +139,7 @@ local function resolve_version_string()
   if handle then
     local tag = handle:read("*l")
     handle:close()
-    if tag and tag:match("^v%d") then
+    if is_release_tag(tag) then
       return tag
     end
   end
@@ -119,7 +149,7 @@ local function resolve_version_string()
   if sha_handle then
     local sha = sha_handle:read("*l")
     sha_handle:close()
-    if sha and #sha > 0 then
+    if sha and sha:match("^%x+$") then
       return "dev-" .. sha
     end
   end
@@ -165,7 +195,7 @@ local VERSION_NUMBER = version_to_number_string(VERSION_RAW)
 -- scope so the update-check module can suppress the lookup entirely
 -- for dev builds (avoids false-positive "update available: v1.0.0"
 -- against an unreleased local branch).
-local VERSION_TAG = (VERSION_RAW and VERSION_RAW:match("^v%d") and VERSION_RAW) or "DEV"
+local VERSION_TAG = is_release_tag(VERSION_RAW) and VERSION_RAW or "DEV"
 
 -- Parse manifest; return ordered list of module base-names.
 -- Skips blank lines and lines whose first non-whitespace char is '#'.
@@ -185,37 +215,42 @@ local function parse_manifest(path)
   return modules
 end
 
--- Check a source file for sandbox-banned calls (H8) and DEBUG=true (SEC-04).
--- Aborts via os.exit(1) on first violation.
--- Line comments (first non-whitespace is "--") are skipped.
+-- Check a source file for sandbox-banned identifiers (H8) and DEBUG=true
+-- (SEC-04). Aborts via os.exit(1) on the first violation. A lexer error
+-- (unterminated string/comment, invalid escape) also aborts: the gate fails
+-- closed on text it cannot tokenise.
 local function check_source(basename, content)
-  local lineno = 0
-  for line in (content .. "\n"):gmatch("[^\n]*\n") do
-    lineno = lineno + 1
-    local stripped = line:match("^%s*(.-)%s*$")
-    -- Skip lines that are line comments
-    if stripped:sub(1, 2) ~= "--" then
-      -- Sandbox-call gate (H8)
-      for _, pattern in ipairs(BANNED_CALLS) do
-        if stripped:find(pattern) then
-          -- Produce a display form of the matched token
-          local display = pattern:gsub("%%%(", "("):gsub("%%%.",".")
-          io.stderr:write(string.format(
-            "BUILD ERROR: sandbox-banned call in src/%s.lua:%d: %s\n",
-            basename, lineno, display
-          ))
-          os.exit(1)
+  local function fail(line, what)
+    io.stderr:write(string.format(
+      "BUILD ERROR: %s in src/%s.lua:%d\n", what, basename, line))
+    os.exit(1)
+  end
+
+  local code, err = lua_strip.strip(content)
+  if not code then
+    fail(0, "unparsable source (" .. tostring(err) .. ")")
+  end
+
+  for _, id in ipairs(lua_strip.identifiers(code)) do
+    if not id.indexed then
+      if id.name == "os" then
+        local member = code:match("^%s*%.%s*([%a_][%w_]*)", id.pos + 2)
+        if not (member and ALLOWED_OS_MEMBERS[member]) then
+          fail(id.line, "sandbox-banned identifier: "
+            .. (member and ("os." .. member) or "os"))
         end
-      end
-      -- DEBUG gate (SEC-04)
-      if stripped:find("DEBUG%s*=%s*true") then
-        io.stderr:write(string.format(
-          "BUILD ERROR: DEBUG = true found in src/%s.lua:%d\n",
-          basename, lineno
-        ))
-        os.exit(1)
+      elseif BANNED_IDENTIFIERS[id.name] then
+        fail(id.line, "sandbox-banned identifier: " .. id.name)
       end
     end
+  end
+
+  -- DEBUG gate (SEC-04): matched on code only, so a comment or string that
+  -- mentions it cannot trip or hide the check.
+  local pos = code:find("%f[%w_]DEBUG%s*=%s*true%f[^%w_]")
+  if pos then
+    local line = 1 + select(2, code:sub(1, pos):gsub("\n", ""))
+    fail(line, "DEBUG = true found")
   end
 end
 
@@ -254,12 +289,12 @@ local function build(modules)
       -- resolved numeric literal. The gsub is anchored to a literal token
       -- (no pattern characters in `__VERSION__`); idempotent because the
       -- substituted result never re-contains the token.
-      content = content:gsub("__VERSION__", VERSION_NUMBER)
+      content = content:gsub("__VERSION__", function() return VERSION_NUMBER end)
       -- D-83: Phase-7 dual substitution — VERSION_TAG carries the full
       -- tag literal ("v1.0.1") for src/update.lua's semver compare. The
       -- token does not contain pattern metacharacters; the substituted
       -- result is a quoted-string literal so a second gsub would no-op.
-      content = content:gsub("__VERSION_TAG__", VERSION_TAG)
+      content = content:gsub("__VERSION_TAG__", function() return VERSION_TAG end)
       -- Emit verbatim at top; ensure trailing newline
       parts[#parts + 1] = ensure_trailing_newline(content)
     elseif mod == ENTRY_MOD then

@@ -3,6 +3,33 @@ std = "lua54+busted"
 files["spec/**"] = { std = "lua54+busted" }
 files["tools/**"] = { std = "lua54" }
 
+-- H8 sandbox gate (ADR-0003, issue #111): src/** runs inside the MoneyMoney
+-- sandbox and may only touch what it actually uses. luacheck parses the real
+-- grammar, so string-call syntax (require"x"), aliases (local r = require),
+-- indirection (_G.io) and every other io.* / os.* member are reported as
+-- undefined variables / fields (W113 / W143) without any regex guessing.
+--   * os is restricted to os.time / os.date (ADR-0003 exception).
+--   * io, debug, package, load, loadstring, dofile, loadfile, require, _G and
+--     print are NOT in this std. print is re-added for src/log.lua only
+--     (D-79 emission point), see the per-file override below.
+-- luacheck reports reads of the global `_ENV` (W113) but not a
+-- `local _ENV = ...` rebinding or an `_ENV` parameter; tools/build.lua's
+-- check_source rejects the `_ENV` identifier at build time to cover those.
+stds.mm_sandbox = {
+  read_globals = {
+    -- base library: only what src/ uses
+    "assert", "error", "ipairs", "next", "pairs", "pcall", "select",
+    "tonumber", "tostring", "type",
+    string = { fields = { "format", "rep" } },
+    table  = { fields = { "concat", "sort" } },
+    math   = { fields = { "abs", "floor", "huge", "max", "min" } },
+    os     = { fields = { "time", "date" } },
+  },
+}
+files["src/**"] = { std = "mm_sandbox" }
+-- D-79: the single raw print() lives in M_log's emission point.
+files["src/log.lua"] = { std = "mm_sandbox", read_globals = { "print" } }
+
 -- MoneyMoney built-in globals (read-only for luacheck)
 read_globals = {
   "WebBanking", "Connection", "JSON", "HTML", "PDF",

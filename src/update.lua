@@ -26,13 +26,15 @@
 --     this project's GitHub repository (MM-C-12); otherwise the notice is
 --     shown without a link.
 --
--- The egress allowlist gate in ci.yml is extended to permit api.github.com.
+-- tools/check_artifact.lua (egress gate) permits api.github.com.
 
 do
-  M_update.REPO            = "yves-vogl/moneymoney-paypal-pos-extension"
+  -- Full literal (not assembled from parts) so tools/check_artifact.lua can
+  -- verify the host exactly.
+  M_update.LATEST_RELEASE_URL =
+    "https://api.github.com/repos/yves-vogl/moneymoney-paypal-pos-extension/releases/latest"
   M_update.CACHE_TTL       = 86400  -- 24 hours in seconds
   M_update.LOCALSTORAGE_K  = "update_check"
-  M_update.API_HOST        = "api.github.com"
 
   -- Filled by entry.lua at module init based on the __VERSION_TAG__ literal.
   M_update.CURRENT_TAG     = nil
@@ -124,8 +126,7 @@ do
     local ok_conn, content_or_err = pcall(function()
       return conn:request(
         "GET",
-        "https://" .. M_update.API_HOST
-          .. "/repos/" .. M_update.REPO .. "/releases/latest",
+        M_update.LATEST_RELEASE_URL,
         nil,
         nil,
         {

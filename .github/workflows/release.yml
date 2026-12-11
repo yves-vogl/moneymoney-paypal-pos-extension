@@ -2,15 +2,23 @@ name: Release
 
 # Phase 6 / D-72 — GPG-signed-tag-triggered, three-job release pipeline.
 #
-# Job 1: verify-signed-tag      — assert the tag was signed by the maintainer key.
+# Job 1: verify-signed-tag      — assert the tag was signed by the maintainer key
+#                                 AND that the tagged commit is on origin/main
+#                                 (MM-CI-05: a signed tag on an unmerged commit
+#                                 must never publish).
 # Job 2: build-test-coverage-repro — mirrors ci.yml's test job + adds artifact prep.
-# Job 3: publish                — softprops/action-gh-release@v2 with .lua + .sha256.
+# Job 3: publish                — attests SLSA build provenance for paypal-pos.lua
+#                                 (actions/attest-build-provenance; MM-CI-01), then
+#                                 softprops/action-gh-release with .lua + .sha256.
+#                                 Verify: gh attestation verify paypal-pos.lua -R <repo>
 #
 # Pitfall mitigations:
 #   1  — Tag without -s: VALIDSIG grep in job 1 fails the workflow.
 #   2  — Missing MAINTAINER_GPG_PUBKEY secret: explicit unset-check + Yves fix one-liner.
 #   7  — Workflow-level `contents: write` over-permission: workflow uses `contents: read`;
 #         only the publish job escalates to `contents: write` (least-privilege).
+#         The same job alone also gets the OIDC-token and attestations write
+#         scopes for the provenance attestation; no other job holds them.
 #   8  — `git verify-tag` exit-0 doesn't bind signer: job 1 greps `VALIDSIG <fingerprint>`.
 #  10  — release.yml accidentally triggering on branch pushes: `on: push: tags:` only,
 #         with two explicit tag patterns (stable + rc).
@@ -41,7 +49,7 @@ jobs:
     permissions:
       contents: read
     outputs:
-      tag_verified: ${{ steps.verify.outputs.verified }}
+      tag_verified: ${{ steps.on_main.outputs.verified }}
     steps:
       - name: Checkout with tag history
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -105,6 +113,37 @@ jobs:
             exit 1
           fi
           echo "OK: tag ${TAG} signed by maintainer"
+
+      - name: Require the tagged commit to be on main (MM-CI-05)
+        id: on_main
+        run: |
+          set -euo pipefail
+          TAG="${GITHUB_REF_NAME}"
+          # Peel the (annotated) tag to the commit it points at.
+          TAG_COMMIT=$(git rev-parse "${TAG}^{commit}")
+          # The tag must still point at the commit that triggered this run.
+          # A mismatch means the tag was moved/re-pushed after the trigger,
+          # so the checkout below would not be the commit that was signed
+          # and queued.
+          if [ "${TAG_COMMIT}" != "${GITHUB_SHA}" ]; then
+            echo "FAIL: tag ${TAG} resolves to ${TAG_COMMIT}, but this run was triggered for ${GITHUB_SHA}"
+            exit 1
+          fi
+          # `fetch-depth: 0` in the checkout step fetches all history for all
+          # branches and tags (actions/checkout README), so refs/remotes/origin/main
+          # exists locally. Fail with a clear message if that ever changes
+          # rather than letting merge-base error out obscurely.
+          if ! git rev-parse --verify --quiet "refs/remotes/origin/main^{commit}" >/dev/null; then
+            echo "FAIL: origin/main is not available in the local checkout"
+            exit 1
+          fi
+          # A signed tag on a commit that never went through PR checks (a
+          # wrong checkout, an unmerged branch) must not publish.
+          if ! git merge-base --is-ancestor "${TAG_COMMIT}" origin/main; then
+            echo "FAIL: tag ${TAG} (${TAG_COMMIT}) is not an ancestor of origin/main"
+            exit 1
+          fi
+          echo "OK: tag ${TAG} (${TAG_COMMIT}) is on main"
           echo "verified=true" >> "${GITHUB_OUTPUT}"
 
   build-test-coverage-repro:
@@ -214,6 +253,9 @@ jobs:
             || { echo "FAIL: DEBUG = false missing from dist/paypal-pos.lua"; exit 1; }
           echo "OK: DEBUG = false present"
 
+      - name: Artifact gates — egress allowlist + D-79 (tools/check_artifact.lua)
+        run: lua tools/check_artifact.lua dist/paypal-pos.lua
+
       - name: Compute SHA256 sidecar (BUILD-05)
         run: |
           set -euo pipefail
@@ -271,13 +313,26 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
-      contents: write   # Pitfall 7 mitigation — job-level least-privilege.
+      contents: write       # Pitfall 7 mitigation — job-level least-privilege.
+      id-token: write       # MM-CI-01 — mint the OIDC token for the Sigstore signing cert.
+      attestations: write   # MM-CI-01 — persist the attestation via the GitHub attestations API.
     steps:
       - name: Download release artifacts
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: release-artifacts
           path: dist/
+
+      # MM-CI-01 — SLSA build provenance for the shipped artifact. Verify with:
+      #   gh attestation verify paypal-pos.lua -R yves-vogl/moneymoney-paypal-pos-extension
+      # Only the .lua is attested: the .sha256 sidecar is derived from it, so
+      # verifying the .lua's attestation already binds the digest it lists.
+      # `artifact-metadata: write` is only needed for storage records
+      # (push-to-registry), which this workflow does not use.
+      - name: Attest build provenance
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: dist/paypal-pos.lua
 
       - name: Publish GitHub Release
         uses: softprops/action-gh-release@88b783939ccdbabad21b9a37510aed7fad5f2e60 # v3.0.5

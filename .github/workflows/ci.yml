@@ -113,84 +113,24 @@ jobs:
           echo "OK: DEBUG = false present"
 
       - name: Egress allowlist gate — only zettle/izettle hosts in artifact
-        run: |
-          set -e
-          # Primary check: scheme-prefixed URLs.
-          # The one exact-line exception is the Lua match pattern that
-          # M_update._safe_url uses to validate the release link before it
-          # is shown to the user; the plugin never connects to it.
-          BAD=$(grep -Eo 'https?://[^"'"'"' ]+' dist/paypal-pos.lua \
-            | grep -v 'oauth\.zettle\.com\|purchase\.izettle\.com\|finance\.izettle\.com\|api\.github\.com' \
-            | grep -vxF 'https://github%.com/yves%-vogl/moneymoney%-paypal%-pos%-extension/' \
-            || true)
-          if [ -n "$BAD" ]; then
-            echo "FAIL: unexpected scheme-prefixed hosts in dist/paypal-pos.lua:"
-            echo "$BAD"
-            exit 1
-          fi
-          # S-05 SEC: complementary TLD-pattern grep catches scheme-less
-          # hostnames (Connection():get("evil.example.com/path")) that the
-          # scheme-prefixed pattern above misses, and string-concatenated URLs
-          # (local url = "https://" .. exfil_host .. "/log") where the host
-          # token appears without a scheme prefix.
-          #
-          # The TLD list covers public TLDs most commonly used in exfiltration
-          # scenarios. The allowlist mirrors the scheme-prefixed allowlist
-          # exactly. Extend the TLD list if a real-world exfil channel surfaces.
-          # NOTE on false positives: dotted Lua i18n key namespaces
-          # (e.g. "account.purpose.net") incidentally end in TLD-shaped
-          # suffixes. We exclude any token whose first label appears to be a
-          # known Lua namespace prefix used by the project — extend this list
-          # only if a new prefix appears in src/. The allowlist also includes
-          # the three legitimate API hosts. The remaining set MUST be empty.
-          BAD_BARE=$(grep -Eo '\b([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+(com|net|org|io|dev|app|cloud|sh|de|info|co|biz|me|xyz|tech)\b' dist/paypal-pos.lua \
-            | sort -u \
-            | grep -Ev '^(oauth\.zettle\.com|purchase\.izettle\.com|finance\.izettle\.com|api\.github\.com)$' \
-            | grep -Ev '^(account|transaction|credential|error|purpose|http|finance|mapping|auth|entry|update)\.' \
-            || true)
-          if [ -n "$BAD_BARE" ]; then
-            echo "FAIL: unexpected scheme-less hostnames in dist/paypal-pos.lua (S-05 SEC):"
-            echo "$BAD_BARE"
-            exit 1
-          fi
-          echo "OK: only allowlisted hosts in dist/paypal-pos.lua (scheme + scheme-less)"
+        # MM-CI-08: tools/check_artifact.lua lexes the artifact, parses the
+        # host of every scheme://URL in string literals and compares it
+        # EXACTLY against the allowlist (oauth.zettle.com,
+        # purchase.izettle.com, finance.izettle.com, api.github.com). It also
+        # rejects scheme-only literals used for concatenation and scheme-less
+        # hostnames with any alphabetic TLD. The one exact-literal exception
+        # is the Lua match pattern M_update._safe_url uses to validate the
+        # release link (never connected to). Spec: spec/artifact_gates_spec.lua.
+        run: lua tools/check_artifact.lua --egress dist/paypal-pos.lua
 
       - name: D-79 — no raw print()/io.write() calls in shipped artifact (must use M_log)
-        run: |
-          set -e
-          # D-79 (G-04 extension): every shipped log line must flow through
-          # M_log.* (which redacts credentials before emitting). The single
-          # legitimate raw `print(` call — M_log's emission point in
-          # src/log.lua — is marked with the inline sentinel
-          # `-- D-79-allowed: M_log emission point`. Any new raw print()
-          # or io.write() introduced anywhere else in the artifact fails
-          # this gate.
-          #
-          # BAD_CALLS walks dist/paypal-pos.lua, matches lines that have a
-          # print( or io.write( call before any '--' comment marker, excludes
-          # lines whose first non-whitespace chars are a comment, and excludes
-          # lines carrying the D-79-allowed sentinel.
-          #
-          # BAD_ALIAS catches obvious alias declarations of the form
-          # `local p = print` / `local w = io.write` that would let a future
-          # contributor route around the print( substring check.
-          BAD_CALLS=$(grep -nE '^[^-]*(print|io\.write)\(' dist/paypal-pos.lua \
-            | grep -v '^[[:space:]]*--' \
-            | grep -v 'D-79-allowed' \
-            || true)
-          BAD_ALIAS=$(grep -nE 'local[[:space:]]+[A-Za-z_][A-Za-z0-9_]*[[:space:]]*=[[:space:]]*(print|io\.write)[[:space:]]*$' dist/paypal-pos.lua \
-            | grep -v '^[[:space:]]*--' \
-            || true)
-          BAD="${BAD_CALLS}"
-          if [ -n "${BAD_ALIAS}" ]; then
-            BAD="$(printf '%s\n%s' "${BAD}" "${BAD_ALIAS}")"
-          fi
-          if [ -n "${BAD}" ]; then
-            echo "FAIL: raw print()/io.write()/aliased emitters in dist/paypal-pos.lua (must use M_log):"
-            echo "${BAD}"
-            exit 1
-          fi
-          echo "OK: no raw print()/io.write()/aliased emitters in dist/paypal-pos.lua"
+        # MM-CI-10: every shipped log line must flow through M_log.* (which
+        # redacts credentials before emitting). The check runs on lexer
+        # output, so comments and strings cannot hide or fake a call, and it
+        # flags any `print` / `io` identifier (call, alias, table field) except
+        # the single line carrying `-- D-79-allowed: M_log emission point`
+        # (src/log.lua). Spec: spec/artifact_gates_spec.lua.
+        run: lua tools/check_artifact.lua --d79 dist/paypal-pos.lua
 
       - name: No-AI-attribution gate
         run: |
@@ -212,32 +152,13 @@ jobs:
           echo "OK: no AI-attribution patterns"
 
       - name: SEC-06 — every uses reference is SHA-pinned
-        run: |
-          set -e
-          # SEC-06 corollary gate: every `uses:` reference across all
-          # workflows under .github/workflows/ MUST be pinned to a
-          # 40-hex-char commit SHA. Catches future PRs that introduce
-          # a floating tag (`@v4`, `@main`, …) at PR time rather than
-          # waiting for the next OpenSSF Scorecard run.
-          #
-          # S-05 / S-06 hardening:
-          # - Anchor the negative filter on a right-boundary so a string
-          #   like `@<40hex><extra>` cannot smuggle a longer-than-40
-          #   identifier past the gate. The accepted right boundary is
-          #   end-of-line OR whitespace OR `#` (the start of the version
-          #   comment). Anything else after the 40 hex chars fails.
-          # - Keep the alpha-hex class lowercase-only — Dependabot writes
-          #   SHAs in lowercase by contract, so an uppercase-hex SHA in
-          #   a PR is a manual edit and SHOULD fail the gate.
-          BAD=$(grep -EnR "uses:[[:space:]]*[^#@[:space:]]+@(v[0-9]+(\.[0-9]+)*|main|master|[a-zA-Z]+)" .github/workflows/ \
-            | grep -vE "@[a-f0-9]{40}( |$|#)" || true)
-          if [ -n "$BAD" ]; then
-            echo "FAIL: unpinned actions detected (must be 40-hex commit SHA):"
-            echo "$BAD"
-            exit 1
-          fi
-          COUNT=$(grep -EhR "uses:[[:space:]]*[^[:space:]]+@[a-f0-9]{40}( |$|#)" .github/workflows/ | wc -l | tr -d ' ')
-          echo "OK: ${COUNT} SHA-pinned uses: refs across .github/workflows/"
+        # MM-CI-06: positive match. Every `uses:` across all workflows must
+        # be `owner/repo[/path]@<40 lowercase hex>` followed only by optional
+        # whitespace and a `# comment`, or a local `./` path. Digit-leading
+        # refs, docker:// refs, quoted/flow-style values and a SHA that only
+        # appears in the trailing comment all fail. Catches floating tags at
+        # PR time rather than at the next OpenSSF Scorecard run.
+        run: lua tools/check_artifact.lua --workflows .github/workflows/*.yml
 
   badge:
     name: Refresh coverage badge
