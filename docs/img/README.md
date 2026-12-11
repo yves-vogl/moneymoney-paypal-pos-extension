@@ -1,23 +1,19 @@
 # Screenshots queue
 
-Placeholder images pending real capture (CP-5 in the Phase-6 plan —
-`.planning/phases/06-release-polish/06-CONTEXT.md`).
+The two PNGs in this folder are 1x1 transparent placeholders, so
+`docs/installation.md` does not embed them. Capture the real screenshots
+first, then add the image reference back to that page.
 
-| Filename                              | Captures                                                                 | Status      |
-| ------------------------------------- | ------------------------------------------------------------------------ | ----------- |
-| `inoffizielle-extensions-erlauben.png` | Schalter "Inoffizielle Extensions erlauben" in MoneyMoney → Einstellungen → Erweiterungen | placeholder |
-| `help-menu-extensions-folder.png`     | Menüpunkt "Hilfe → Erweiterungen im Finder zeigen" in MoneyMoney         | placeholder |
+| Filename                               | Captures                                                                                  | Status      |
+| -------------------------------------- | ----------------------------------------------------------------------------------------- | ----------- |
+| `inoffizielle-extensions-erlauben.png` | Switch "Inoffizielle Extensions erlauben" in MoneyMoney → Einstellungen → Erweiterungen    | placeholder |
+| `help-menu-extensions-folder.png`      | Menu item "Hilfe → Zeige Datenbank im Finder" in MoneyMoney (label per the MoneyMoney API docs) | placeholder |
 
 To replace a placeholder:
 
-1. Capture the screenshot in current-stable MoneyMoney (target version 2.4.x
-   per ADR-0003 sandbox-probe results — older releases use slightly different
-   menu labels).
-2. Save the PNG at the same path (overwriting the 1×1 placeholder).
+1. Capture the screenshot in current-stable MoneyMoney (the probes in
+   ADR-0003 ran on 2.4.x; older releases may label menus differently).
+2. Save the PNG at the same path (overwriting the 1x1 placeholder).
 3. Commit with the conventional message `docs(img): capture <filename>`.
-4. Remove the `<!-- screenshot: pending — CP-5 -->` marker next to the image
-   reference in `README.md`.
-
-The placeholder PNGs are valid 1×1 transparent images (~68 bytes) so the
-markdown image references in `README.md` render without broken-image
-icons before CP-5 is closed.
+4. Embed it in `docs/installation.md`, e.g.
+   `![alt text](img/<filename>)`.

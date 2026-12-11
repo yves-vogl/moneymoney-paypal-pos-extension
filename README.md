@@ -1,6 +1,6 @@
 # MoneyMoney PayPal POS Extension
 
-Eine Community-Extension für [MoneyMoney](https://moneymoney.app), die PayPal POS (ehemals Zettle) als unterstützten Kontotyp ergänzt — Karten-Umsätze, Refunds, Gebühren und Auszahlungen direkt in MoneyMoney.
+Community-Extension für [MoneyMoney](https://moneymoney.app): ergänzt PayPal POS (ehemals Zettle) als Kontotyp und liefert Karten-Umsätze, Rückerstattungen, Gebühren und Auszahlungen.
 
 [![CI](https://github.com/yves-vogl/moneymoney-paypal-pos-extension/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/yves-vogl/moneymoney-paypal-pos-extension/actions/workflows/ci.yml)
 [![Coverage](https://raw.githubusercontent.com/yves-vogl/moneymoney-paypal-pos-extension/coverage-badge/coverage.svg)](https://github.com/yves-vogl/moneymoney-paypal-pos-extension/actions/workflows/ci.yml)
@@ -11,32 +11,35 @@ Eine Community-Extension für [MoneyMoney](https://moneymoney.app), die PayPal P
 
 ---
 
-## 📖 Anwender-Dokumentation
+## Dokumentation
 
-→ <https://yves-vogl.github.io/moneymoney-paypal-pos-extension/>
+<https://yves-vogl.github.io/moneymoney-paypal-pos-extension/>
 
-Installation, API-Key erzeugen und häufige Fragen — alles dort.
+Installation, API-Key erzeugen und häufige Fragen.
 
-## 💬 Fragen, Bugs, Ideen
+## Update-Check (optional)
+
+Die Extension kann einmal pro 24 Stunden bei `api.github.com` nachfragen, ob ein neueres Release vorliegt. Der Check ist **standardmäßig aus**. Einschalten: im zweiten Feld **„Update-Check"** des MoneyMoney-Kontos `ein` eintragen (ebenso `an`, `on`, `true`, `1`, `ja`, `yes`; Groß-/Kleinschreibung und Leerzeichen egal). Er läuft nach dem Datenabruf; schlägt er fehl, bleibt das ohne Meldung. Details: [SECURITY.md](SECURITY.md).
+
+## Fragen, Bugs, Ideen
 
 - **Frage stellen** → [Q&A-Discussions](https://github.com/yves-vogl/moneymoney-paypal-pos-extension/discussions/categories/q-a)
 - **Bug oder Vorschlag** → [Issues](https://github.com/yves-vogl/moneymoney-paypal-pos-extension/issues)
 - **Sicherheitslücke (privat)** → siehe [SECURITY.md](SECURITY.md)
 
-## 🤝 Mitwirken
+## Mitwirken
 
-Code-Beiträge willkommen — siehe [CONTRIBUTING.md](CONTRIBUTING.md). Pull Requests gehen gegen `main`; alle Commits sind GPG-signiert.
+Code-Beiträge sind willkommen, siehe [CONTRIBUTING.md](CONTRIBUTING.md). Pull Requests gehen gegen `main`; `main` verlangt signierte Commits.
 
-- **Verhaltenskodex** → [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md)
-- **Projekt-Governance** (Rollen, Entscheidungsprozess, Bus-Factor) → [GOVERNANCE.md](GOVERNANCE.md)
-- **Roadmap** (nächste 12 Monate) → [ROADMAP.md](ROADMAP.md)
+- [Verhaltenskodex](CODE_OF_CONDUCT.md)
+- [Governance](GOVERNANCE.md): Rollen, Entscheidungsprozess, Bus-Factor
+- [Roadmap](ROADMAP.md)
 
-## 📦 Releases
+## Releases
 
-Aktuelle Releases inkl. signiertem `paypal-pos.lua` + SHA256-Sidecar:
-<https://github.com/yves-vogl/moneymoney-paypal-pos-extension/releases>
+Jedes [Release](https://github.com/yves-vogl/moneymoney-paypal-pos-extension/releases) enthält `paypal-pos.lua` und die Prüfsumme `paypal-pos.lua.sha256`. Die Git-Tags sind GPG-signiert. Ab v1.0.2 hängt außerdem eine Build-Provenance-Attestierung am Release; so prüfst Du sie: [Installation](https://yves-vogl.github.io/moneymoney-paypal-pos-extension/installation/).
 
-## 📜 Lizenz & Disclaimer
+## Lizenz & Disclaimer
 
 [MIT](LICENSE) — Copyright (c) 2026 Yves Vogl.
 
