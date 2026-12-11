@@ -253,6 +253,9 @@ jobs:
             || { echo "FAIL: DEBUG = false missing from dist/paypal-pos.lua"; exit 1; }
           echo "OK: DEBUG = false present"
 
+      - name: Artifact gates — egress allowlist + D-79 (tools/check_artifact.lua)
+        run: lua tools/check_artifact.lua dist/paypal-pos.lua
+
       - name: Compute SHA256 sidecar (BUILD-05)
         run: |
           set -euo pipefail
