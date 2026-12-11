@@ -1,13 +1,10 @@
 # Contributing
 
-Thank you for considering a contribution to this MoneyMoney PayPal POS extension.
 This guide covers the development loop, testing conventions, the amalgamator
-architecture, the release process, and the commit/PR discipline this repository
-enforces.
+architecture, the release process, and the commit and PR rules CI enforces.
 
-> The user documentation in [`README.md`](README.md) is German. This contributor
-> guide is in English so non-German collaborators can read it without
-> translation friction.
+> User documentation ([`README.md`](README.md), `docs/`) is German. This guide,
+> the ADRs, code comments and commit messages are English.
 
 ---
 
@@ -26,45 +23,53 @@ documented in [`GOVERNANCE.md`](GOVERNANCE.md).
 
 ### Prerequisites
 
-- **macOS** or Linux with a Lua 5.4 toolchain. On macOS:
+- **macOS** or Linux with Lua 5.4 (CI runs 5.4.9). On macOS:
   ```bash
   brew install lua@5.4 luarocks
   ```
-- LuaRocks-installed development dependencies. Install them from the pinned
-  manifest rather than by name, so you get the same versions CI uses:
+- The development dependencies, installed from the pinned manifest rather
+  than by name, so you get the versions CI uses:
   ```bash
   luarocks install --only-deps moneymoney-paypal-pos-extension-dev-1.rockspec
   ```
   [`moneymoney-paypal-pos-extension-dev-1.rockspec`](moneymoney-paypal-pos-extension-dev-1.rockspec)
   is a dev-only manifest — the shipped artifact has no runtime dependencies.
-  It pins `busted`, `luacheck`, `luacov` and `dkjson` to exact
-  version-revisions. Do not bump a pin by hand-installing a newer rock
-  locally; change the manifest in a PR so CI validates it. LuaRocks is not
-  covered by Dependabot, so
+  It pins `busted`, `luacheck`, `luacov` and `dkjson` exactly, and
+  [`luarocks.lock`](luarocks.lock) freezes their transitive rocks; LuaRocks
+  reads the lock from the working directory. Change a pin in the rockspec
+  in a PR and regenerate the lock as described in the rockspec header; do
+  not hand-install newer rocks. LuaRocks is not covered by Dependabot, so
   [`.github/workflows/lua-toolchain-audit.yml`](.github/workflows/lua-toolchain-audit.yml)
-  checks the pins against luarocks.org weekly and files an issue when they
-  drift.
-- `gpg` (for signing commits and tags) and a published GPG public key
-  associated with your committer email.
+  checks the locked set against luarocks.org weekly and files an issue when
+  it drifts.
+- `gpg` and a GPG key whose UID carries your committer email, uploaded to
+  GitHub so your signed commits show as verified.
 
 ### Source layout
 
 ```
 src/                  one concern per file; the amalgamator concatenates these
-  webbanking_header.lua   WebBanking{...} registration + cross-module M_* locals
+  webbanking_header.lua   WebBanking{...} registration + the predeclared M_* tables
   log.lua                 M_log + SEC-01 redactor
-  i18n.lua                German error/account/transaction strings
-  errors.lua / model.lua / http.lua / auth.lua / ...
+  i18n.lua                German (and English fallback) strings
+  errors.lua / model.lua / http.lua / auth.lua / pagination.lua /
+  purchases.lua / finance.lua / mapping.lua / update.lua
   entry.lua               MoneyMoney callbacks (top-level globals)
 tools/
   build.lua             pure-Lua amalgamator (see ADR-0001)
   manifest.txt          ordered module list — DO NOT edit lightly
-  setup-branch-protection.sh   one-time admin (CP-2)
-  setup-repo-metadata.sh       one-time admin (CP-3)
-spec/                 busted specs, 1:1 with src/<module>.lua
+  lua_strip.lua         lexer shared by the build gate and check_artifact.lua
+  check_artifact.lua    egress / D-79 / SHA-pin gates (run by CI and release)
+  probe.lua, probe-finance.sh      sandbox and API probes (ADR-0003)
+  setup-branch-protection.sh       one-time admin
+  setup-repo-metadata.sh           one-time admin
+spec/                 busted specs; each module has at least one, plus
+                      cross-cutting specs (idempotency, redaction, ...)
   fixtures/             JSON fixtures recorded from real / sandbox responses
   helpers/mm_mocks.lua  Connection() / JSON() / LocalStorage / MM.* mocks
+docs/                 user docs (German, published with mkdocs)
 docs/adr/             MADR-format Architecture Decision Records
+luarocks.lock         frozen dev toolchain (generated, not edited)
 .planning/            phase plans, research, context — read-only during impl
 ```
 
@@ -72,39 +77,75 @@ docs/adr/             MADR-format Architecture Decision Records
 
 ```bash
 # Single spec (fastest feedback)
-./.luarocks/bin/busted spec/log_spec.lua
+busted spec/log_redaction_spec.lua
 
-# Full suite with coverage
-./.luarocks/bin/busted --coverage spec/
+# Full suite with coverage (.busted enables coverage by default)
+busted spec/
 
 # Static analysis
-./.luarocks/bin/luacheck .
+luacheck .
 
-# Amalgamate + reproducible-build check
+# Amalgamate, reproducible-build check, artifact gates
 lua tools/build.lua
-lua tools/build.lua --verify    # builds twice, asserts byte-identical SHA-256
+lua tools/build.lua --verify    # builds twice, asserts identical SHA-256
+lua tools/check_artifact.lua dist/paypal-pos.lua    # egress allowlist + D-79
 ```
 
-`--verify` is the gate CI runs on every push. If it fails locally, your source
-introduces non-determinism (a `print` of a timestamp, an `os.time()` call, an
-env-var read) — fix it before submitting a PR.
+The specs run against the amalgamated `dist/paypal-pos.lua`; every spec file
+builds it in its preamble, so `lua tools/build.lua` is not a prerequisite for
+`busted`. `--verify` compares two builds of the same sources; it guards the
+amalgamator against non-determinism and does not compare against a released
+file.
+
+To build the user docs locally:
+`pip install --require-hashes --no-deps -r requirements/docs.txt && mkdocs build --strict`
+(the same commands CI runs).
 
 ### Pre-commit checklist
 
 Before pushing, verify each of the following:
 
-- [ ] `busted spec/` green (`N successes / 0 failures / 0 errors / 0 pending`).
+- [ ] `busted spec/` green (0 failures, 0 errors).
 - [ ] `luacheck .` clean (0 warnings, 0 errors).
 - [ ] `lua tools/build.lua --verify` prints `OK: reproducible (sha256: ...)`.
+- [ ] `lua tools/check_artifact.lua dist/paypal-pos.lua` passes.
 - [ ] Commit message follows [Conventional Commits](https://www.conventionalcommits.org).
-- [ ] Commit is GPG-signed: `git commit -S -m "..."` (or globally enabled via
-      `git config commit.gpgsign true`).
+- [ ] Commit is GPG-signed and signed off: `git commit -S -s -m "..."` (or set
+      `git config commit.gpgsign true` once and add `-s` each time).
 - [ ] No AI authorship attribution in commit messages or staged files.
       Specifically: do not include `Co-Authored-By` trailers naming AI
       assistants, do not include "Generated with" attributions, and do not
       include robot emojis as authorship markers. A CI gate scans the
       working tree for these patterns (see `.github/workflows/ci.yml` →
       "No-AI-attribution gate") and fails the workflow on any match.
+
+### What CI enforces
+
+- **Triggers.** `ci.yml` and `sast.yml` run on pull requests and on pushes to
+  `main` (a PR commit runs once, not twice); `commit-lint.yml` runs on pull
+  requests. A newer push to the same PR cancels the superseded run. Every
+  job has a timeout.
+- **`ci.yml`, job "Lint + tests + reproducible build"** (Lua 5.4.9, toolchain
+  from rockspec + lock): `luacheck .`; `busted --coverage spec/` with an
+  **85 % line-coverage threshold**; build and `--verify`; the `DEBUG = false`
+  gate; `tools/check_artifact.lua` for the egress allowlist and the D-79
+  print/io gate; the No-AI-attribution gate; the SHA-pin check for every
+  `uses:` in `.github/workflows/`. `release.yml` repeats the build, test and
+  artifact gates before publishing.
+- **Secret scan and SAST.** gitleaks on every PR and push to `main`; Semgrep
+  (`p/security-audit`, `p/secrets`) on every PR and push to `main`.
+- **`commit-lint.yml`.** (1) The **PR title** is a Conventional Commit; the
+  repository squash-merges, so for a multi-commit PR the title becomes the
+  subject on `main`. (2) Every non-merge commit subject is a Conventional
+  Commit. (3) Every non-merge commit by a human author carries a
+  `Signed-off-by:` trailer (DCO); bot authors are exempt. If (3) fails, run
+  `git commit --amend -s --no-edit` or `git rebase --signoff origin/main`,
+  then `git push --force-with-lease`.
+- **Docs.** `docs.yml` builds the mkdocs site with `--strict` on pull requests
+  and deploys it from `main`.
+- **Branch protection on `main`** requires the four checks `Lint + tests +
+  reproducible build`, `gitleaks secret scan`, `Commit-message lint` and
+  `Semgrep SAST`, signed commits, a linear history and an up-to-date branch.
 
 ---
 
@@ -125,25 +166,27 @@ This is the project's identified coding style (OpenSSF Best Practices
   boundaries at build time via the `M_*` globals (ADR-0001) — a sibling
   module is always referenced through its `M_*` table, never captured as a
   local across files.
-- **No `require()`, `io.*`, `os.execute()`, `os.popen()`, or `DEBUG = true`
-  in `src/*.lua`.** The sandbox exposes these globals, but the build's H8 /
-  SEC gates reject their use as a code-discipline rule (ADR-0003).
+- **No `require`, `dofile`, `loadfile`, `load`, `io`, `debug`, `package`,
+  `_G`/`_ENV`, `os.*` other than `os.time`/`os.date`, and no `DEBUG = true`
+  in `src/*.lua`.** MoneyMoney does not block these globals; luacheck (the
+  `mm_sandbox` std in `.luacheckrc`) and the build's H8 / SEC gates reject
+  them as a code-discipline rule (ADR-0003).
 - **Every `print()` goes through `M_log`.** Direct `print()` calls bypass
   the SEC-01 redactor and can leak a token into MoneyMoney's log; the sole
   exception is `M_log`'s own emission point, marked with the
   `-- D-79-allowed: M_log emission point` sentinel.
 
-**Enforcement:** [`luacheck`](https://github.com/lunarmodules/luacheck) 1.2.0
+**Enforcement:** [`luacheck`](https://github.com/lunarmodules/luacheck)
 runs against the ruleset in [`.luacheckrc`](.luacheckrc) (`std =
-"lua54+busted"`, an explicit `read_globals` allowlist for every MoneyMoney
-built-in, and an explicit `globals` list for the handful of top-level
-callbacks/module tables the sandbox requires). It is a required, blocking
-status check (`Lint + tests + reproducible build` in `.github/workflows/ci.yml`)
-on every push and pull request — a PR with any luacheck warning cannot merge.
-Style deviations that luacheck cannot express (the `M_*` prefix convention,
-the no-`require()` rule, the `print()`-via-`M_log` rule) are additionally
-enforced by the amalgamator's H8/SEC build gates (`tools/build.lua`) and by
-review against this document.
+"lua54+busted"`, the restricted `mm_sandbox` std for `src/**`, an explicit
+`read_globals` allowlist for every MoneyMoney built-in, and an explicit
+`globals` list for the top-level callbacks and module tables). It is part of
+the required status check `Lint + tests + reproducible build`
+(`.github/workflows/ci.yml`) on every pull request — a PR with any luacheck
+warning cannot merge. Rules luacheck cannot express (the `M_*` prefix
+convention, the `print()`-via-`M_log` rule) are enforced by the amalgamator's
+build gates (`tools/build.lua`), by `tools/check_artifact.lua` and by review
+against this document.
 
 ---
 
@@ -156,13 +199,13 @@ This is the project's formal test policy (OpenSSF Best Practices
 
 1. **New functionality MUST ship with automated tests.** Any PR adding major
    new functionality is rejected unless it includes busted specs exercising
-   the new behaviour (the 1:1 `spec/<module>_spec.lua` ↔ `src/<module>.lua`
-   convention below).
+   the new behaviour (at least one `spec/<module>*_spec.lua` per
+   `src/<module>.lua`).
 2. **Bug fixes MUST include a regression test** that fails before the fix and
    passes after it (the RED → GREEN discipline below makes this auditable in
    the commit history).
 3. **Coverage is enforced, not aspirational.** CI fails the build below
-   **85 % statement coverage** (luacov, `ci.yml`) — above the 80 % the
+   **85 % line coverage** (luacov, `ci.yml`) — above the 80 % the
    OpenSSF Silver tier requires.
 
 - **TDD: RED → GREEN.** Write the failing spec first (commit type `test:`),
@@ -187,38 +230,42 @@ This is the project's formal test policy (OpenSSF Best Practices
 
 ### Amalgamator (ADR-0001)
 
-The shipped artifact is a single `dist/paypal-pos.lua` file. `tools/build.lua`
-reads `tools/manifest.txt` to determine module order, concatenates each
-`src/*.lua` module wrapped in a `do … end` block (with a
-`-- === MODULE: <name> ===` banner), and emits `src/webbanking_header.lua`
-verbatim at the top + `src/entry.lua` verbatim at the bottom (MoneyMoney
-requires the registration table and the callback functions at top scope).
+The shipped artifact is a single `dist/paypal-pos.lua` file (MoneyMoney loads
+one file per extension). `tools/build.lua` reads `tools/manifest.txt` to
+determine module order, concatenates each `src/*.lua` module wrapped in a
+`do … end` block (with a `-- === MODULE: <name> ===` banner), and emits
+`src/webbanking_header.lua` verbatim at the top + `src/entry.lua` verbatim at
+the bottom (MoneyMoney requires the registration table and the callback
+functions at top scope).
 
 Cross-module references go through the predeclared `M_*` global tables in
-`src/webbanking_header.lua` — **you cannot `require()` a sibling**. The
-sandbox does not expose `package.path` for non-stdlib modules.
+`src/webbanking_header.lua`; `require` of a sibling is banned (ADR-0003).
 
-The build is deterministic. Same input + same `$GITHUB_REF_NAME` produces
-byte-identical output (verified by `--verify`). See `docs/adr/0001-amalgamator-design.md`
-for the full rationale.
+The build is deterministic: the same sources and the same tag produce a
+byte-identical artifact. The version comes from `$GITHUB_REF_NAME`, else from
+an exact-match `git describe`, else the build is a marked dev build (version
+`0.00`, `VERSION_TAG = "DEV"`). See `docs/adr/0001-amalgamator-design.md` for
+the rationale.
 
 ### Error pattern (ADR-0008)
 
 Every MoneyMoney callback (`InitializeSession2`, `ListAccounts`,
 `RefreshAccount`, `EndSession`) returns either `nil` / a success value (per
 the WebBanking API contract) or a **localized German error string** via
-`M_i18n.t("error.<key>")`. The raw Lua `error()` mechanism is reserved for
-truly unrecoverable internal failures (caught by `pcall` at the callback
-boundary). See `docs/adr/0008-string-return-error-pattern.md`.
+`M_i18n.t("error.<key>")`. No `error()` may escape a callback; there is no
+`pcall` firewall at the callback boundary, so specs assert the error strings.
+See `docs/adr/0008-string-return-error-pattern.md`.
 
 ### Logging (SEC-01)
 
 Use `M_log.info / warn / error` — never `print()` directly. `M_log` runs every
-emission through the SEC-01 redactor which strips JWT shape and `Bearer`
-tokens before the line reaches MoneyMoney's stdout. The single legitimate raw
-`print(` call (M_log's emission point in `src/log.lua`) is marked with the
-inline sentinel `-- D-79-allowed: M_log emission point`; CI fails the build
-if any other `print(` slips into the artifact.
+emission through the SEC-01 redactor, which strips JWT-shaped tokens, `Bearer`
+values and the `assertion`/`access_token` fields before the line reaches
+MoneyMoney's log. The single legitimate raw `print` (M_log's emission point
+in `src/log.lua`) carries the sentinel
+`-- D-79-allowed: M_log emission point`; `tools/check_artifact.lua --d79`
+fails CI and the release if any other `print` or `io` appears in the
+artifact. Never log an access token or API key.
 
 ---
 
@@ -228,20 +275,22 @@ if any other `print(` slips into the artifact.
 
 ```bash
 # 1. Update CHANGELOG.md — move [Unreleased] entries under a new [X.Y.Z] header
-#    with today's date.
+#    with today's date, and update the compare links at the bottom.
 $EDITOR CHANGELOG.md
 
 # 2. Commit on main via PR (branch protection requires PR + green CI).
+#    The PR title must be a Conventional Commit (there is no `release` type).
 git checkout -b release/vX.Y.Z
 git add CHANGELOG.md
-git commit -S -m "docs(release): cut vX.Y.Z"
-gh pr create --base main --title "release: vX.Y.Z" --body "$(cat <<EOF
+git commit -S -s -m "docs(release): cut vX.Y.Z"
+gh pr create --base main --title "chore(release): vX.Y.Z" --body "$(cat <<EOF
 Cuts CHANGELOG entry for vX.Y.Z. Tag will be pushed after merge.
 EOF
 )"
 # … review, merge …
 
-# 3. Once main is updated, sign-tag from main:
+# 3. Once the PR is merged, sign-tag the commit on main. release.yml fails
+#    unless the tagged commit is on main.
 git checkout main && git pull
 git tag -s vX.Y.Z -m "Release vX.Y.Z
 
@@ -249,9 +298,18 @@ $(awk "/^## \\[X.Y.Z\\]/{flag=1;next} /^## \\[/{flag=0} flag" CHANGELOG.md)"
 git push origin vX.Y.Z
 
 # 4. .github/workflows/release.yml fires automatically:
-#    - Job 1 verifies the tag was signed by the maintainer key.
-#    - Job 2 lints, tests, builds with __VERSION__ substitution, computes SHA256.
-#    - Job 3 publishes the GitHub Release with paypal-pos.lua + .sha256 attached.
+#    - Job 1 verifies the tag signature against the maintainer fingerprint,
+#      that the tag still points at the triggering commit, and that this
+#      commit is an ancestor of origin/main.
+#    - Job 2 lints, tests (85 % threshold), builds with the version taken from
+#      the tag, runs --verify and the DEBUG / artifact gates, computes SHA256.
+#    - Job 3 attests build provenance for paypal-pos.lua (v1.0.2 and later)
+#      and publishes the GitHub Release with paypal-pos.lua + .sha256. The
+#      release notes are the tag annotation, or the CHANGELOG section when
+#      the annotation is empty.
+
+# 5. Check the result, including the attestation:
+gh attestation verify paypal-pos.lua -R yves-vogl/moneymoney-paypal-pos-extension
 ```
 
 ### First-time setup (maintainer)
@@ -276,18 +334,19 @@ bash tools/setup-repo-metadata.sh
 
 ### Dry-running a release
 
-Push an `rc.N` tag first; `release.yml` publishes it as a GitHub prerelease
-(based on the dynamic `prerelease: ${{ contains(github.ref_name, '-rc.') }}`
-expression). Verify `paypal-pos.lua` + `paypal-pos.lua.sha256` attach
-successfully before pushing the stable tag:
+Push a `vX.Y.Z-rc.N` tag first; `release.yml` publishes it as a GitHub
+prerelease (`prerelease: ${{ contains(github.ref_name, '-rc.') }}`). Verify
+that `paypal-pos.lua` + `paypal-pos.lua.sha256` attach before pushing the
+stable tag. The same checks apply as for a stable tag, so the rc tag must
+point at a commit that is already on `main`:
 
 ```bash
-git tag -s v1.0.0-rc.1 -m "Release v1.0.0-rc.1 (dry run)"
-git push origin v1.0.0-rc.1
+git tag -s vX.Y.Z-rc.1 -m "Release vX.Y.Z-rc.1 (dry run)"
+git push origin vX.Y.Z-rc.1
 # … inspect the prerelease on GitHub …
 # … then later …
-git tag -s v1.0.0 -m "Release v1.0.0"
-git push origin v1.0.0
+git tag -s vX.Y.Z -m "Release vX.Y.Z"
+git push origin vX.Y.Z
 ```
 
 ---
@@ -295,15 +354,17 @@ git push origin v1.0.0
 ## Commit conventions
 
 This repository enforces [Conventional Commits 1.0.0](https://www.conventionalcommits.org)
-on every commit subject. Allowed type prefixes:
+on every commit subject and on the PR title. Allowed type prefixes:
 
 ```
 feat | fix | docs | test | refactor | chore | ci | build | perf | style | revert
 ```
 
-Optional scope in parentheses: `feat(03-02): add foo`. A CI workflow
-(`commit-lint.yml`) walks every commit in the PR's range and fails on the
-first non-conforming subject.
+Optional scope in parentheses and `!` for a breaking change:
+`feat(auth)!: ...`. `commit-lint.yml` checks the PR title and every
+non-merge commit in the PR's range; any other prefix (`release:`, `wip:`)
+fails. The repository squash-merges, so the PR title becomes the commit
+subject on `main` for a multi-commit PR.
 
 Examples:
 
@@ -311,11 +372,12 @@ Examples:
 feat(auth): JWT-bearer assertion-grant flow
 fix(http): handle 429 Retry-After across pagination cursor
 docs(adr): backfill ADR-0007 no-TLS-pinning rationale
-test(05-02): RED for ERR-04 token-revoked recovery
+chore(release): v1.2.3
 ```
 
 All commits and tags MUST be GPG-signed. Branch protection on `main`
-enforces this serverside — unsigned commits cannot be merged.
+requires signed commits (squash merges are signed by GitHub); release tags
+are verified by `release.yml` against the maintainer fingerprint.
 
 ---
 
@@ -332,32 +394,29 @@ Every commit MUST carry a sign-off trailer matching the commit's author:
 Signed-off-by: Your Name <your.email@example.org>
 ```
 
-`git commit -s` adds it automatically. There is no CLA — the DCO sign-off
-is the project's sole contribution-licensing mechanism.
+`git commit -s` adds it automatically. `commit-lint.yml` fails the PR when a
+non-merge commit by a human author has no `Signed-off-by` trailer; bot
+commits (Dependabot, github-actions) are exempt. There is no CLA — the DCO
+sign-off is the project's sole contribution-licensing mechanism.
 
 ---
 
 ## ADRs
 
 Architectural decisions are recorded as MADR-format documents under
-`docs/adr/`, numbered sequentially:
-
-```
-docs/adr/0001-amalgamator-design.md
-docs/adr/0002-localstorage-token-cache.md
-docs/adr/0003-sandbox-probe-results.md
-docs/adr/0004-finance-api-scope-and-fee-fallback.md
-docs/adr/0005-resilience-invariants.md
-docs/adr/0006-jwt-bearer-only-auth.md
-docs/adr/0007-no-tls-pinning.md
-docs/adr/0008-string-return-error-pattern.md
-```
+[`docs/adr/`](docs/adr/), numbered sequentially (`NNNN-short-title.md`).
+The ADRs are not part of the published docs site.
 
 If your contribution locks in a new architectural choice — anything that
 constrains future PRs (e.g. a new module boundary, a new ERR-`*` invariant,
 a new dependency, a new file under `src/`) — open a new ADR alongside the
 implementing commits. Use ADR-0001 as the section-shape template
-(`Status / Date / Deciders / Context / Decision / Consequences / References`).
+(`Status / Date / Deciders / Context / Decision / Alternatives considered /
+Consequences`).
+
+An ADR is a record: do not rewrite it when the code moves on. Add a dated
+`## Amendment` section that states what the code does now, and point the
+superseded passage at it.
 
 ---
 

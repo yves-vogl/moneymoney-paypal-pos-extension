@@ -1,10 +1,8 @@
 # Governance
 
 This document describes how the MoneyMoney PayPal POS extension project is
-governed. It exists to satisfy the OpenSSF Best Practices (Silver tier)
-criteria `governance`, `roles_responsibilities`, `access_continuity` and
-`bus_factor`, and — more importantly — to make explicit how decisions are
-made so contributors know what to expect.
+governed, so contributors know how decisions are made and what happens if the
+maintainer is unavailable.
 
 ## Governance model
 
@@ -49,18 +47,21 @@ maintainer's unavailability:
 
 - **MIT license** — anyone may fork and continue the project without legal
   friction.
-- **Reproducible build** — `lua tools/build.lua --verify` produces a
-  byte-identical artifact from public sources; no private build machine or
-  secret build input exists.
+- **Reproducible build** — the artifact is built from public sources with
+  `lua tools/build.lua` and a tag name as the only input; no private build
+  machine or secret build input exists. (Building `v1.0.1` locally yields the
+  SHA-256 published in the release's `.sha256` asset.)
 - **No private infrastructure** — everything needed to build, test, and
   release lives in this public repository (CI definitions included). The
-  only maintainer-private materials are the GPG release-signing key and the
+  maintainer-private materials are the private GPG release-signing key (CI
+  holds only the public key) and, if configured, the optional
   `SCORECARD_READ_TOKEN` PAT; a successor fork would generate its own,
   publish the new fingerprint, and users would verify against it.
 - **Complete contributor documentation** — `CONTRIBUTING.md` documents the
   full development loop; CI is the executable specification of the quality
   gates.
-- **Signed history** — all commits and release tags are GPG-signed, so a
+- **Signed history** — `main` requires signed commits (squash merges are
+  signed by GitHub) and release tags are GPG-signed by the maintainer, so a
   successor can cryptographically establish the last authentic state.
 
 If the maintainer is unresponsive for more than 90 days on a critical issue
