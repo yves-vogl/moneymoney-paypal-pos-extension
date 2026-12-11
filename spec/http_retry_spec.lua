@@ -132,6 +132,22 @@ describe("M_http retry-with-backoff (Phase 5 / D-62 / D-63 / ADR-0005 Invariants
     assert.equals(5, _captured_sleeps[1], "expected MM.sleep(5) per Retry-After header")
   end)
 
+  it("429 retry: Retry-After header is matched case-insensitively (MM-C-18)", function()
+    for _, spelling in ipairs({ "Retry-after", "RETRY-AFTER", "rEtRy-AfTeR" }) do
+      _captured_sleeps = {}
+      Mocks.push_response({
+        content = '{"error":"rate_limit"}',
+        mime    = "application/json",
+        headers = { [spelling] = "5" },
+      })
+      Mocks.push_response({ content = '{"ok":true}' })
+      local _, status = M_http.get_json("https://finance.izettle.com/test", {})
+      assert.equals(200, status)
+      assert.equals(5, _captured_sleeps[1],
+        "expected 5s backoff for header spelling " .. spelling)
+    end
+  end)
+
   it("429 retry: no Retry-After → default 30s sleep (D-63)", function()
     local rate_limit_body = '{"error":"rate_limit"}'
     Mocks.push_response({ content = rate_limit_body, mime = "application/json" })

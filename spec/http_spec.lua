@@ -168,6 +168,19 @@ describe("M_http", function()
     assert.equals(400, M_http._infer_status({ error = "some_new_error" }))
   end)
 
+  it("_infer_status maps revoked/expired-token error values to 401 (MM-C-02)", function()
+    -- Zettle returns {"error":"unauthorized"} (see spec/fixtures/auth/
+    -- users_self_unauthorized.json) and RFC 6750 {"error":"invalid_token"}
+    -- for a revoked or expired bearer. Both must route to the 401 branch.
+    assert.equals(401, M_http._infer_status({ error = "unauthorized" }))
+    assert.equals(401, M_http._infer_status({ error = "invalid_token" }))
+  end)
+
+  it("_infer_status maps insufficient_scope / access_denied to 403 (MM-C-02)", function()
+    assert.equals(403, M_http._infer_status({ error = "insufficient_scope" }))
+    assert.equals(403, M_http._infer_status({ error = "access_denied" }))
+  end)
+
   it("_infer_status maps success body to 200", function()
     assert.equals(200, M_http._infer_status({ access_token = "x" }))
     assert.equals(200, M_http._infer_status({ uuid = "u", organizationUuid = "o" }))
