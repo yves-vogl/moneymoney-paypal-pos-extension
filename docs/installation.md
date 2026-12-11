@@ -8,6 +8,18 @@ Zur Verwendung der Extension gehst Du bitte folgendermaßen vor.
 
 Optional: Mit `paypal-pos.lua.sha256` kannst Du die Integrität prüfen via `shasum -a 256 -c paypal-pos.lua.sha256`. Mit dem signierten Tag prüfst Du die Echtheit (`git verify-tag v1.0.0`); Fingerabdruck des Maintainer-Keys: `FDE07046 A617 8E89 ADB5 7FD3 DE30 0C53 D8E1 8642`.
 
+### Herkunft prüfen (Build-Provenance)
+
+Ab Version v1.0.2 hängt an jedem Release eine signierte Build-Provenance-Attestierung (GitHub Artifact Attestation). Sie belegt, dass die `paypal-pos.lua` vom Release-Workflow dieses Repositories aus dem getaggten Commit gebaut wurde. Die `.sha256`-Datei kann das nicht leisten: Sie liegt neben dem Download und erkennt nur Übertragungsfehler, keine Austausch-Manipulation.
+
+Prüfen kannst Du das mit der [GitHub CLI](https://cli.github.com/) (`gh`), im Ordner mit der heruntergeladenen Datei:
+
+```sh
+gh attestation verify paypal-pos.lua -R yves-vogl/moneymoney-paypal-pos-extension
+```
+
+Bei Erfolg meldet `gh` die Verifikation samt Workflow und Commit. Für frühere Releases gibt es keine Attestierung; dort bleiben `.sha256` und signierter Tag.
+
 ## 2. Extensions-Ordner in MoneyMoney öffnen
 
 Rufe in MoneyMoney die Menüfunktion **Hilfe → Datenbank im Finder zeigen** auf.
