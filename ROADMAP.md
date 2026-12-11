@@ -1,10 +1,8 @@
 # Roadmap
 
-This roadmap covers the next twelve months (from 2026-08) and satisfies the
-OpenSSF Best Practices (Silver tier) criterion `documentation_roadmap`. The
-project is **feature-complete for its stated scope** — a MoneyMoney
-WebBanking extension surfacing PayPal POS (Zettle) card turnover, refunds,
-fees and payouts — and is in **active maintenance mode**.
+This roadmap covers the twelve months from 2026-08. The extension surfaces
+PayPal POS (Zettle) card turnover, refunds, fees and payouts in MoneyMoney;
+that scope is complete and the project is in maintenance mode.
 
 Authoritative, always-current planning lives in the
 [GitHub issue tracker](https://github.com/yves-vogl/moneymoney-paypal-pos-extension/issues);
@@ -20,9 +18,10 @@ this file states the standing commitments and the known larger items.
 - **Security response**: per [`SECURITY.md`](SECURITY.md) —
   acknowledgement ≤ 72 h, first assessment ≤ 7 days, prioritised fix
   releases for critical issues.
-- **Dependency hygiene**: weekly Dependabot cadence for GitHub Actions and
-  the pinned CI toolchain; lockfiles regenerated via `pip-compile` when
-  grouped bumps break hash-pin consistency.
+- **Dependency hygiene**: weekly Dependabot for GitHub Actions and the
+  Python CI toolchain (Semgrep, MkDocs; lockfiles regenerated via
+  `pip-compile`); the Lua toolchain is frozen in `luarocks.lock` and checked
+  weekly by `lua-toolchain-audit.yml`.
 - **Supply-chain posture**: keep the Scorecard-measurable controls from
   `SECURITY.md` (pinned actions, blocking SAST, signed releases,
   reproducible build) green.
@@ -31,8 +30,8 @@ this file states the standing commitments and the known larger items.
 
 | Item | Status | Tracking |
 |------|--------|----------|
-| OpenSSF Best Practices **Passing** badge (self-assessment on bestpractices.dev) | maintainer task, open | [#42](https://github.com/yves-vogl/moneymoney-paypal-pos-extension/issues/42) |
-| OpenSSF Best Practices **Silver** tier pursuit (governance/DCO/roadmap docs shipped; badge entry pending) | in progress | [#42](https://github.com/yves-vogl/moneymoney-paypal-pos-extension/issues/42) |
+| OpenSSF Best Practices **Passing** and **Silver**: register the project on bestpractices.dev and fill both questionnaires (repository-side documentation is in place) | maintainer task, open | [#85](https://github.com/yves-vogl/moneymoney-paypal-pos-extension/issues/85) |
+| Check in MoneyMoney whether late-evening sales show on the next booking day (`bookingDate` is sent shifted by the Berlin UTC offset) | open, needs a manual check | [#109](https://github.com/yves-vogl/moneymoney-paypal-pos-extension/issues/109) |
 | Maintenance releases (v1.0.x / v1.1.x) as fixes accumulate | as needed | [Releases](https://github.com/yves-vogl/moneymoney-paypal-pos-extension/releases) |
 
 ## Explicit non-goals

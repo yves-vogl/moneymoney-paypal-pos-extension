@@ -2,7 +2,8 @@
 
 ## Status
 
-ACCEPTED
+ACCEPTED. Several present-tense statements are outdated (upstream PR status,
+required checks, scores); see "Amendment 2026-12 (review #114)" at the end.
 
 ## Date
 
@@ -276,3 +277,50 @@ D-34. The threat model the `p/ci` rules cover is already addressed by
 SEC-06 (pinned actions to commit-SHA, comment-anchored) and SEC-07
 (`permissions: read-all` top-level, job-local writes); the Semgrep
 overlap would produce duplicate findings against the same code surface.
+
+## Amendment 2026-12 (review #114)
+
+Checked on 2026-12-11 against the workflows, the live repository settings
+(`gh api`) and the public Scorecard API
+(`api.securityscorecards.dev/projects/github.com/yves-vogl/moneymoney-paypal-pos-extension`).
+The stance stands; these present-tense statements no longer hold.
+
+- **`ossf/scorecard#5103` was never merged.** The PR was closed by the stale
+  bot on 2026-07-24 without a maintainer review. The "upstream-timed event" and
+  the backlog item "track `ossf/scorecard#5103`" are void. The Scorecard SAST
+  check nevertheless reports 10 ("SAST tool is run on all commits") in the
+  2026-12-11 run, so the accepted "SAST = 0 short-term" gap is closed; this ADR
+  does not establish why.
+- **Maintained** healed as predicted: 10 in the same run.
+- **Scores in that run.** Aggregate 7.4, below the short-term target of 7.5
+  that Consequences calls a regression signal. Code-Review 0, Fuzzing 0,
+  CII-Best-Practices 0 and Signed-Releases 0 ("has not signed or included
+  provenance with any releases"; the provenance attestation from v1.0.2 targets
+  that check), Contributors 3, Packaging -1. Branch-Protection is -1
+  (inconclusive) because the optional secret `SCORECARD_READ_TOKEN` is not set
+  in the repository, so the token cannot read classic branch protection.
+- **Required checks: 4, not 5.** Branch protection requires `Lint + tests +
+  reproducible build`, `gitleaks secret scan`, `Commit-message lint` and
+  `Semgrep SAST`. "Scorecard analysis" is not required because `scorecard.yml`
+  has no `pull_request` trigger and would never report on a PR;
+  `tools/setup-branch-protection.sh` no longer lists it (#119). The other
+  protections listed above (enforced for admins, signed commits, linear
+  history, no force-push or deletion) are in place per the live settings.
+- **Provenance.** The Alternatives entry deferring SBOM, cosign and SLSA to
+  v1.1.x is partly done: `release.yml` attests build provenance for
+  `paypal-pos.lua` with `actions/attest-build-provenance` (#120, effective from
+  v1.0.2). An SBOM and cosign signing were not added.
+- **Silver tracking.** The "CII Best Practices → Silver" backlog issue (#42) is
+  closed; the open work, registering the project on bestpractices.dev and
+  filling the questionnaires, is tracked in #85.
+- **Semgrep rulesets float (MM-CI-17).** `.github/workflows/sast.yml` runs
+  `semgrep scan --config p/security-audit --config p/secrets`. The Semgrep
+  version is pinned and hash-checked through `requirements/sast.txt`
+  (`semgrep==1.189.0`), but the content of the two registry rulesets is not:
+  rules are fetched when the workflow runs, so a finding can appear or
+  disappear without any change in the repository. A red SAST check on an
+  unchanged tree can therefore be a ruleset update.
+- **Compensating controls.** The egress allowlist now has four hosts
+  (`api.github.com` for the opt-in update check) and is enforced by
+  `tools/check_artifact.lua`; see the ADR-0007 amendment.
+- **References.** `CLAUDE.md` was removed from the repository (#41).

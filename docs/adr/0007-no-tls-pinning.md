@@ -2,7 +2,8 @@
 
 ## Status
 
-ACCEPTED
+ACCEPTED. A few statements are outdated; see "Amendment 2026-12 (review
+#114)" at the end.
 
 ## Date
 
@@ -155,3 +156,26 @@ performs by default against the macOS system trust store.
 - `.github/workflows/release.yml` — GPG-signed-tag verification.
 - CLAUDE.md → "What NOT to Use" — native dep forbidden.
 - Phase 6 / 06-RESEARCH.md §Threat Mitigation enumeration.
+
+## Amendment 2026-12 (review #114)
+
+Checked against the workflows, `tools/` and `src/update.lua` on 2026-12-11.
+The decision stands; these statements no longer match.
+
+- **Hosts.** The artifact may name four hosts, not three: `api.github.com` is
+  added for the update check, which is off unless the user opts in (#116). It
+  is a read-only, unauthenticated request; the Context's "three hosts only"
+  holds for every user who leaves the check off.
+- **Egress gate.** It is no longer an inline grep in `ci.yml` ("lines 83–120").
+  `tools/check_artifact.lua --egress` runs in `ci.yml` and `release.yml`,
+  compares hosts exactly on lexer output and has one exact-literal exception
+  (the match pattern that validates the release link) (#121).
+- **Reproducible build.** `lua tools/build.lua --verify` compares two builds of
+  the same sources; it does not compare the "released artifact" with the source
+  tree. Anyone can still reproduce a release: building the tagged sources with
+  the tag name as `GITHUB_REF_NAME` yields the SHA-256 in the release's
+  `.sha256` asset (checked for v1.0.1).
+- **Release trust chain.** `release.yml` also requires the tagged commit to be
+  on `main`, and from v1.0.2 attests build provenance for `paypal-pos.lua`
+  (#120). The `.lua` file itself carries no GPG signature; the tag does.
+- **References.** `CLAUDE.md` was removed from the repository (#41).

@@ -9,50 +9,131 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Sicherheit
 
-- **Lua-Toolchain gepinnt (SEC-09).** `busted`, `luacheck`, `luacov` und
-  `dkjson` sind jetzt in `moneymoney-paypal-pos-extension-dev-1.rockspec` auf
-  exakte Version-Revisionen festgelegt; `ci.yml` und `release.yml` installieren
-  ausschließlich daraus (`luarocks install --only-deps`). Zuvor liefen vier
-  ungepinnte `luarocks install <name>`-Zeilen — die Test- und Lint-Toolchain
-  bezog damit bei jedem Job-Start die jeweils neueste veröffentlichte Version.
-  Das ausgelieferte Artefakt hat weiterhin **keine** Laufzeit-Abhängigkeiten.
-- **Toolchain-Drift wird überwacht (SEC-09).** Neuer Workflow
+- **Update-Check ist jetzt opt-in
+  ([#116](https://github.com/yves-vogl/moneymoney-paypal-pos-extension/pull/116)).**
+  Ohne Eintrag im Feld „Update-Check" verbindet sich die Extension nicht mehr
+  mit `api.github.com`. Aktiviert wird die Prüfung durch `ein`, `an`, `on`,
+  `true`, `1`, `ja` oder `yes` (Groß-/Kleinschreibung und Leerzeichen egal).
+  Der in 1.0.1 beschriebene Opt-out (leer = aktiv) entfällt: wer die Prüfung
+  nie ausgeschaltet hatte, erhält sie nicht mehr automatisch. Der Link im
+  Hinweis wird nur angezeigt, wenn er auf dieses Repository zeigt.
+- **Widerrufene oder ungültige Tokens werden als solche erkannt
+  ([#116](https://github.com/yves-vogl/moneymoney-paypal-pos-extension/pull/116)).**
+  Antworten mit `unauthorized` oder `invalid_token` im Body zählen als 401,
+  `insufficient_scope` und `access_denied` als 403. Der Nutzer sieht dann die
+  Meldung zum verlorenen Zugang statt eines allgemeinen Fehlers. `Retry-After`
+  wird unabhängig von der Schreibweise des Header-Namens gelesen. Als
+  `client_id` dient `aud` nur noch, wenn der Wert wie eine UUID aufgebaut ist.
+- **Quellcode-Prüfungen gehärtet
+  ([#121](https://github.com/yves-vogl/moneymoney-paypal-pos-extension/pull/121)).**
+  `luacheck` prüft `src/**` gegen einen eigenen Standard (`mm_sandbox`), der
+  nur die in MoneyMoney benötigten Globals zulässt. Das Build-Gate in
+  `tools/build.lua` entfernt vor der Prüfung Kommentare und Strings und
+  verbietet verbotene Bezeichner (`require`, `load`, `io`, `debug`, `package`,
+  `_G`, `_ENV` u. a., dazu `os.*` außer `os.time` und `os.date`) im Code, statt
+  Zeilen per Textmuster zu vergleichen. Tags müssen strikt `vX.Y.Z` oder
+  `vX.Y.Z-rc.N` lauten. Das neue `tools/check_artifact.lua` prüft die fertige
+  Datei und läuft in `ci.yml` und `release.yml`.
+- **Release-Herkunft prüfbar
+  ([#120](https://github.com/yves-vogl/moneymoney-paypal-pos-extension/pull/120)).**
+  Der Release-Workflow erzeugt eine Build-Provenance-Attestation für
+  `paypal-pos.lua`, prüfbar mit `gh attestation verify`. Ein Release entsteht
+  nur noch aus einem Tag, dessen Commit auf `main` liegt. Wirksam ab dem
+  nächsten Release nach v1.0.1.
+- **Lua-Toolchain vollständig gepinnt (SEC-09,
+  [#122](https://github.com/yves-vogl/moneymoney-paypal-pos-extension/pull/122)).**
+  `busted`, `luacheck`, `luacov` und `dkjson` sind in
+  `moneymoney-paypal-pos-extension-dev-1.rockspec` auf exakte Versionen
+  festgelegt; `luarocks.lock` fixiert zusätzlich die transitiven
+  Abhängigkeiten. `ci.yml` und `release.yml` installieren ausschließlich daraus.
+  Das ausgelieferte Artefakt hat weiterhin keine Laufzeit-Abhängigkeiten.
+- **Toolchain-Drift wird überwacht (SEC-09).** Der Workflow
   `.github/workflows/lua-toolchain-audit.yml` vergleicht die Pins wöchentlich
-  mit luarocks.org und legt bei Abweichung ein Tracking-Issue an. Bewusst als
+  mit luarocks.org und legt bei Abweichung ein Tracking-Issue an; seit
+  [#122](https://github.com/yves-vogl/moneymoney-paypal-pos-extension/pull/122)
+  umfasst der Vergleich auch die gesperrten transitiven Pakete. Bewusst als
   Frische-Check deklariert, nicht als CVE-Check: für LuaRocks existiert kein
-  Schwachstellen-Feed (weder OSV.dev noch die GitHub Advisory Database führen
-  das Ökosystem).
+  Schwachstellen-Feed.
+- **Semgrep auf 1.189.0
+  ([#117](https://github.com/yves-vogl/moneymoney-paypal-pos-extension/pull/117)).**
+  Betrifft nur CI. Die neue Version bringt gepatchte Fassungen der
+  Abhängigkeiten PyJWT und OpenTelemetry mit.
 
 ### Hinzugefügt
 
+- **Sitzungsablauf hat eine eigene Meldung
+  ([#118](https://github.com/yves-vogl/moneymoney-paypal-pos-extension/pull/118)).**
+  Fehlt beim Abruf das zwischengespeicherte Token oder ist es abgelaufen,
+  erscheint „Sitzung abgelaufen — bitte den Abruf erneut starten." statt einer
+  Netzwerkfehler-Meldung.
+- **CI-Prüfungen für Pull Requests
+  ([#119](https://github.com/yves-vogl/moneymoney-paypal-pos-extension/pull/119)).**
+  Der PR-Titel muss Conventional Commits entsprechen, und jeder Commit
+  braucht eine `Signed-off-by`-Zeile (DCO).
 - `spec/webbanking_declaration_spec.lua` — Regressionstest für die
   `WebBanking{credentials=…}`-Deklaration. Ohne diese Deklaration fällt
   MoneyMoney auf Benutzername/Passwort-Felder zurück und die Extension kann
-  sich nie authentifizieren; die Datei war bislang der einzige ungetestete
-  Bereich (`.luacov` schließt `src/webbanking_header` aus, kein anderer Spec
-  berührt die Tabelle). Suite jetzt 415 Tests bei unveränderten 93,78 %
-  Statement-Coverage — der neue Spec deckt `src/webbanking_header.lua` ab, das
-  `.luacov` bewusst ausschließt, liefert also eine echte Regressionssicherung
-  ohne Coverage-Zuwachs.
+  sich nie authentifizieren. Die Datei war der einzige ungetestete Bereich:
+  `.luacov` schließt `src/webbanking_header` aus, kein anderer Spec berührt
+  die Tabelle.
+
+### Geändert
+
+- **Abrufzeitraum beginnt am Berliner Tagesanfang
+  ([#118](https://github.com/yves-vogl/moneymoney-paypal-pos-extension/pull/118)).**
+  Das Startdatum wird auf Mitternacht Europe/Berlin abgerundet, sodass der
+  erste Tag unabhängig von der Uhrzeit des Abrufs vollständig ist. Ein
+  gebrochener `since`-Wert führt nicht mehr zu einem Fehler. Die Seitengröße
+  der Verkäufe steigt auf 1000; pro Abruf werden höchstens 50.000 Verkäufe
+  gelesen.
+- **CI läuft einmal pro Änderung
+  ([#119](https://github.com/yves-vogl/moneymoney-paypal-pos-extension/pull/119)).**
+  Alle Jobs haben Zeitlimits, Lua ist auf 5.4.9 festgelegt, Dependabot wartet
+  drei Tage nach Veröffentlichung einer Version (Cooldown), und das Skript
+  `tools/setup-branch-protection.sh` verlangt nur noch Prüfungen, die auf
+  Pull Requests tatsächlich laufen.
+
+### Behoben
+
+- **Nicht lesbare Zeitstempel
+  ([#115](https://github.com/yves-vogl/moneymoney-paypal-pos-extension/pull/115)).**
+  Einträge mit fehlendem oder nicht auswertbarem Zeitstempel werden mit einer
+  Warnung übersprungen. Der frühere Ersatz durch die aktuelle Uhrzeit
+  (`os.time()`) entfällt, weil das Buchungsdatum dadurch vom Zeitpunkt des
+  Abrufs abhing. ISO-8601-Zeitzonenversätze (`+02:00`) werden berücksichtigt,
+  und die Tagesprüfung kennt Schaltjahre.
+- **Erstattungen sind immer negativ
+  ([#115](https://github.com/yves-vogl/moneymoney-paypal-pos-extension/pull/115)).**
+  Ein positiver Betrag in der API-Antwort kann eine Erstattung nicht mehr als
+  Einnahme buchen.
 
 ### Dokumentation
 
+- **Review 2026-12 ([#114](https://github.com/yves-vogl/moneymoney-paypal-pos-extension/issues/114)):**
+  README, Doku-Seiten, `SECURITY.md`, `CONTRIBUTING.md`, `GOVERNANCE.md` und
+  `ROADMAP.md` gegen Code, Workflows und Repository-Einstellungen geprüft.
+  Korrigiert: Update-Check ist opt-in, ein vierter Host nur mit aktiviertem
+  Update-Check, Release-Dateien tragen keine GPG-Signatur (Tags schon),
+  Beschreibung der CI-Prüfungen und des Release-Ablaufs (PR-Titel
+  `chore(release): vX.Y.Z`), Menüpfad zum Extensions-Ordner. Die ADRs
+  0001–0009 haben datierte Ergänzungen für Aussagen, die der Code nicht mehr
+  deckt (u. a. ADR-0002: kein Re-Mint und kein `client_id`-Abgleich).
 - OpenSSF Best Practices **Silver**-Tier-Vorbereitung (Issue #42, ungegateter
   Teil): kriterien-scharfe Gap-Analyse gegen die live abgerufene
   Silver-Kriterienliste unter `.planning/research/`, inklusive
   vorbereiteter Fragebogen-Antworten zur Übertragung durch den Maintainer.
+  Zweiter Durchgang: die drei als PARTIAL geführten Abhängigkeits-Kriterien
+  (`external_dependencies`, `dependency_monitoring`,
+  `updateable_reused_components`) sind mit den Toolchain-Änderungen oben
+  geschlossen; die Coverage-Angabe ist gemessen (94,53 %) statt vom
+  CI-Schwellwert abgeleitet; die Regressionstest-Quote wurde per
+  Commit-Archäologie belegt.
 - `CONTRIBUTING.md`: neuer Abschnitt „Coding style" benennt den Style-Guide
   des Projekts explizit und verweist auf die luacheck-Durchsetzung
   (`coding_standards` / `coding_standards_enforced`).
-- `README.md` verlinkt jetzt `GOVERNANCE.md`, `CODE_OF_CONDUCT.md` und
-  `ROADMAP.md` im Abschnitt „Mitwirken".
-- `docs/index.md`: veraltete „Release-Candidate für v1.0.0"-Angabe korrigiert
-  (aktuell `v1.0.1`, stabil, aktive Wartung).
-- Silver-Gap-Analyse zweiter Durchgang: die drei als PARTIAL geführten
-  Abhängigkeits-Kriterien (`external_dependencies`, `dependency_monitoring`,
-  `updateable_reused_components`) sind mit den obigen Änderungen geschlossen;
-  die Coverage-Angabe ist jetzt gemessen (94,53 %) statt vom CI-Schwellwert
-  abgeleitet; die Regressionstest-Quote wurde per Commit-Archäologie belegt.
+- `README.md` verlinkt `GOVERNANCE.md`, `CODE_OF_CONDUCT.md` und `ROADMAP.md`
+  im Abschnitt „Mitwirken".
+- `docs/index.md`: veraltete „Release-Candidate für v1.0.0"-Angabe korrigiert.
 - `.github/dependabot.yml`: Kommentar zur Lua-Toolchain korrigiert — er
   behauptete zugleich „gepinnt" und „CI installiert die neueste Version".
 - `.planning/REQUIREMENTS.md`: SEC-09 definiert, verlinkt und gezählt.
@@ -259,5 +340,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - GitHub-Sponsors-Funding-Metadaten (`.github/FUNDING.yml`) und
   *Unterstützen*-Abschnitt im README.
 
-[Unreleased]: https://github.com/yves-vogl/moneymoney-paypal-pos-extension/compare/v1.0.0...HEAD
+[Unreleased]: https://github.com/yves-vogl/moneymoney-paypal-pos-extension/compare/v1.0.1...HEAD
+[1.0.1]: https://github.com/yves-vogl/moneymoney-paypal-pos-extension/releases/tag/v1.0.1
 [1.0.0]: https://github.com/yves-vogl/moneymoney-paypal-pos-extension/releases/tag/v1.0.0

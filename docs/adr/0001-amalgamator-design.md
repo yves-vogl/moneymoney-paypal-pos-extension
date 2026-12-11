@@ -2,7 +2,8 @@
 
 ## Status
 
-ACCEPTED
+ACCEPTED. Some details are outdated; see "Amendment 2026-12 (review #114)" at
+the end.
 
 ## Date
 
@@ -88,3 +89,34 @@ which matters for an extension that handles merchant API credentials.
   the source comment). Tools are dev-only; nothing in `tools/` ships in the artifact.
 - Source-tree contributors must not use `require()` in any `src/*.lua` file. Cross-module
   references go through the predeclared `M_*` globals from `src/webbanking_header.lua`.
+
+## Amendment 2026-12 (review #114)
+
+Checked against `tools/build.lua`, `tools/manifest.txt` and `src/webbanking_header.lua`
+on 2026-12-11. The design above stands; these statements no longer match the code.
+
+- **Size.** `tools/build.lua` is no longer "~150 lines". It also resolves the
+  version, validates tags and runs the source gates, and it loads the lexer
+  `tools/lua_strip.lua`. `tools/check_artifact.lua` holds the artifact gates.
+- **Header.** The predeclared `M_*` tables are top-level globals, not locals, and
+  the list also contains `M_update`; the header declares `DEBUG` and
+  `VERSION_TAG` as well.
+- **"No env reads".** The build reads `GITHUB_REF_NAME`, `GITHUB_REF_TYPE` and
+  `BUILD_OUT_PATH`, and for the version it runs `git describe --tags
+  --exact-match` and `git rev-parse --short HEAD`. The artifact carries only
+  the tag-derived version (`0.00` and `VERSION_TAG = "DEV"` for a build without
+  a release tag), no commit SHA and no timestamp. The same sources and the same
+  tag give a byte-identical artifact: building `v1.0.1` locally reproduces the
+  SHA-256 of the published release asset.
+- **Source gate.** The build no longer matches `require(`, `dofile(`,
+  `loadfile(`, `io.open(`, `os.execute(` and `io.popen(` as text. It rejects
+  banned identifiers on lexer output (comments and strings removed), see the
+  ADR-0003 amendment, and `DEBUG = true` on code only; an unparsable source
+  fails the build. Specs: `spec/build_spec.lua`.
+- **Rationale (1).** The Context says the sandbox has no `package.path` and no
+  usable `require`. ADR-0003 Q1 found `require`, `package` and `io` exposed;
+  the single-file layout and the ban rest on MoneyMoney loading one file per
+  extension and on project discipline.
+- **Spec layout.** The specs do not mirror `src/<module>.lua` one to one; they
+  load the amalgamated `dist/paypal-pos.lua`, which each spec file builds in
+  its preamble.

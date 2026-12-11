@@ -1,29 +1,29 @@
 # API-Key erzeugen
 
-Die Extension authentifiziert sich gegen PayPal POS / Zettle per JWT-Bearer-Assertion. Dafür brauchst Du einen API-Key mit zwei Berechtigungen:
+Die Extension meldet sich bei PayPal POS / Zettle mit einem API-Key an (JWT-Bearer-Assertion). Der Key braucht zwei Berechtigungen:
 
 - `READ:PURCHASE` — Karten-Umsätze und Refunds lesen
 - `READ:FINANCE` — Gebühren, Auszahlungen und Salden lesen
 
 ## Schritt für Schritt
 
-1. Öffne <https://my.zettle.com/apps/api-keys> in Deinem Zettle-Geschäfts-Account.
+1. Öffne <https://my.zettle.com/apps/api-keys> in Deinem Zettle-Geschäfts-Account. Dieser Link füllt Name und beide Scopes vor: <https://my.zettle.com/apps/api-keys?name=MoneyMoney&scopes=READ:PURCHASE+READ:FINANCE>.
 
 2. Erzeuge einen neuen API-Key. Aktiviere dabei **beide** Scopes:
    - `READ:PURCHASE`
    - `READ:FINANCE`
 
-3. Kopiere den angezeigten JWT-Key. **Zettle zeigt ihn nur einmal an** — wenn Du das Fenster schließt, ohne ihn zu kopieren, musst Du einen neuen erzeugen.
+3. Kopiere den angezeigten Key sofort und bewahre ihn sicher auf. Hast Du ihn nicht mehr, erzeuge einen neuen.
 
 4. Wechsle zurück zu MoneyMoney, wähle **Konto hinzufügen → PayPal POS** und füge den Key in das Feld **API-Key** ein.
 
-   > Das zweite Feld **„Update-Check"** kannst Du leer lassen — dann prüft die Extension einmal pro Tag, ob ein neueres Release verfügbar ist. Wenn Du das nicht möchtest, trage `aus` ein.
+   > Das zweite Feld **„Update-Check"** kannst Du leer lassen: Die Extension fragt dann nirgends nach neuen Releases. Willst Du einen Hinweis auf neue Versionen, trage `ein` ein (ebenso `an`, `on`, `true`, `1`, `ja`, `yes`). Dann fragt sie höchstens einmal pro 24 Stunden bei `api.github.com` nach; die Abfrage läuft nach dem Datenabruf, Fehler dabei bleiben unbemerkt.
 
 ## Sicherheit
 
-- Der Key wird ausschließlich in MoneyMoneys eingebauter Anmelde-Daten-Verwaltung gespeichert.
-- Er erscheint nie in Logs oder Fehlertexten.
-- Die Extension liest nur — sie führt keinerlei schreibende Operationen auf Deinem PayPal-POS-Konto durch.
+- Den API-Key speichert MoneyMoney in seiner Anmelde-Daten-Verwaltung. Die Extension legt nur das daraus erzeugte, kurzlebige Zugriffs-Token im `LocalStorage` von MoneyMoney ab, nie den Key selbst.
+- Der Key wird nicht geloggt und steht in keiner Fehlermeldung.
+- Die Extension liest nur; sie schreibt nichts in Dein PayPal-POS-Konto.
 
 ## Key zurückziehen
 

@@ -1,32 +1,27 @@
 # MoneyMoney PayPal POS Extension
 
-Diese Extension ergänzt **MoneyMoney** um **PayPal POS** (ehemals Zettle) als unterstützten Kontotyp. Du siehst Deine Karten-Umsätze, Refunds, Gebühren und Auszahlungen direkt in MoneyMoney — mit USt- und Trinkgeld-Transparenz, geeignet als Beleg-Grundlage für die Buchhaltung.
+Diese Extension ergänzt **MoneyMoney** um **PayPal POS** (ehemals Zettle) als Kontotyp. Karten-Umsätze, Rückerstattungen, Gebühren und Auszahlungen erscheinen direkt in MoneyMoney.
 
-## In drei Schritten
+## Einrichtung
 
 1. **[Installation](installation.md)** — Download, „Inoffizielle Extensions erlauben", Datei in den Extensions-Ordner.
-2. **[API-Key erzeugen](api-key.md)** — neuer Zettle-API-Key mit Scopes `READ:PURCHASE` + `READ:FINANCE`.
-3. **[Häufige Fragen](faq.md)** — Bekannte Grenzen, Datenschutz, Inoffizielle vs. offizielle Extension.
+2. **[API-Key erzeugen](api-key.md)** — neuer Zettle-API-Key mit den Scopes `READ:PURCHASE` und `READ:FINANCE`.
 
-## Was Du am Ende siehst
+Bekannte Grenzen und Datenschutz stehen in den [Häufigen Fragen](faq.md).
 
-- Karten-Umsätze als einzelne Buchungen mit Kartentyp und Zahlungsart
-- Refunds als separate Buchungen mit Verweis auf den Original-Beleg
-- Trinkgelder und USt-Aufschlüsselung im Verwendungszweck
-- Gebühren pro Karten-Zahlung
-- Auszahlungen (Payouts) als eigene Buchungen
-- Beglichener und offener Saldo getrennt
+## Was MoneyMoney anzeigt
+
+- **Karten-Umsätze** als einzelne Buchungen. Der Verwendungszweck nennt Brutto, MwSt (bei mehreren Sätzen je Satz), Trinkgeld, Netto, Kartentyp und Zahlungsart sowie die Belegnummer.
+- **Rückerstattungen** als eigene Buchungen. Liegt der Original-Beleg im selben Abrufzeitraum, nennt der Verwendungszweck seine Belegnummer, sonst die UUID.
+- **Gebühren** je Zahlung. Lässt sich eine Gebühr eines Tages keiner Zahlung zuordnen, bucht die Extension alle Gebühren dieses Tages als eine Sammelbuchung.
+- **Auszahlungen** als eigene Buchungen.
+- **Saldo**: beglichener und offener Saldo getrennt.
 
 ## Voraussetzungen
 
-- **MoneyMoney** in aktueller oder vorletzter Stable-Version
-- Ein **PayPal POS / Zettle** Geschäftskonto in Deutschland
-- macOS
+- macOS mit MoneyMoney
+- ein PayPal-POS-/Zettle-Geschäftskonto; Umsätze in anderen Währungen als EUR werden übergangen
 
-## Aktueller Stand
+## Stand
 
-Die Extension ist **stabil und in aktiver Wartung** — feature-vollständig für den
-beschriebenen Anwendungsfall (siehe
-[Roadmap](https://github.com/yves-vogl/moneymoney-paypal-pos-extension/blob/main/ROADMAP.md)).
-Aktuelle Releases:
-<https://github.com/yves-vogl/moneymoney-paypal-pos-extension/releases>
+Die Extension wird gepflegt; geplante Arbeiten stehen in der [Roadmap](https://github.com/yves-vogl/moneymoney-paypal-pos-extension/blob/main/ROADMAP.md), Versionen auf der [Releases-Seite](https://github.com/yves-vogl/moneymoney-paypal-pos-extension/releases).

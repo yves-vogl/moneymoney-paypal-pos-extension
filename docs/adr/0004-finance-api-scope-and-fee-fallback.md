@@ -2,7 +2,8 @@
 
 ## Status
 
-ACCEPTED
+ACCEPTED. A few statements are outdated; see "Amendment 2026-12 (review
+#114)" at the end.
 
 ## Date
 
@@ -250,3 +251,29 @@ without code changes.
   `github.com/iZettle/api-documentation/blob/master/authorization.md`
 - Zettle Finance API documentation:
   `github.com/iZettle/api-documentation/blob/master/finance-api/user-guides/fetch-account-transactions-v2.md`
+
+## Amendment 2026-12 (review #114)
+
+Checked against `src/entry.lua`, `src/finance.lua` and the docs on 2026-12-11.
+The decisions stand; these statements no longer match.
+
+- **Missing scope surfaces as `error.token_revoked`, not `LoginFailed`.** A 401
+  on a Finance call is intercepted in `src/finance.lua` and
+  `src/pagination.lua` before `M_errors.from_http_status` sees it (ADR-0005,
+  Invariant 4), so the user sees "Anmeldung verloren — bitte API-Key in
+  MoneyMoney neu eintragen." The extension still does not detect the missing
+  `READ:FINANCE` scope as such, and no scope-specific message exists.
+- **README sections.** The "Bekannte Grenzen" and "Inbetriebnahme bei
+  bestehendem v0.1.0 API-Key" sections referenced here and in
+  `src/entry.lua` are not in the README any more. The known limits (delayed
+  payout promotion, the aggregate-then-per-sale double booking and its manual
+  workaround, the 90-day window) are in the FAQ discussion (#25) linked from
+  `docs/faq.md`; the scope requirement is in `docs/api-key.md`.
+- **First-day aggregate (#118).** `RefreshAccount` now floors the window start
+  to Europe/Berlin midnight before the purchases and the Finance fetch. The
+  aggregate of the first day therefore no longer depends on the intra-day
+  `since` MoneyMoney passes. The cross-refresh limitation described above is
+  unchanged.
+- **Currency.** Finance transaction records carry no currency field; fees and
+  payouts are mapped as EUR, and only the account-level balance is guarded
+  against a non-EUR liquid account.

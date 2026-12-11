@@ -2,7 +2,8 @@
 
 ## Status
 
-ACCEPTED
+ACCEPTED. Parts of the Decision no longer describe the code; see
+"Amendment 2026-12 (review #114)" at the end.
 
 ## Date
 
@@ -127,3 +128,52 @@ sufficient.
 - Phase-1 ADR-0003 Q5 — `LocalStorage` availability finding.
 - Phase-5 ADR-0005 §ERR-04 — token-revoked recovery layered on this cache.
 - CLAUDE.md — "Token TTL = 7200 s; re-request when ≤60 s remain."
+
+## Amendment 2026-12 (review #114)
+
+Review #114 (finding MM-C-10) compared this ADR with `src/auth.lua` and
+`src/entry.lua`. Parts of the Decision and Consequences sections describe
+behaviour that was never implemented. Where the text above differs, the
+following describes what the code does.
+
+- **Schema.** The entry is stored per merchant:
+  `LocalStorage.zettle[<organizationUuid>] = { access_token, obtained_at,
+  expires_at, client_id, uuid, publicName }`, plus the same entry as a JSON
+  string under `LocalStorage["zettle:" .. <organizationUuid>]`, which is read
+  as a fallback when the nested table is absent. `expires_at` is
+  `obtained_at + expires_in`, or `obtained_at + 7200` when `expires_in` is
+  missing.
+- **Reads.** `M_auth.cached_token(orgUuid)` returns the token unless
+  `os.time() >= expires_at - 60`. There is no `client_id` comparison:
+  `client_id` is written and never read, so nothing discards the cache on a
+  mismatch. A different API key is handled by `InitializeSession2`, which
+  always mints a fresh token and overwrites the entry of the merchant it
+  belongs to.
+- **No `M_auth.mint_token()` and no re-mint on expiry.** Minting happens only
+  in `InitializeSession2` (token request, `/users/self`, `persist_session`),
+  and `InitializeSession2` never consults the cache. `RefreshAccount` only
+  reads it: when `cached_token` returns nil (missing or expired) it returns
+  `error.session_expired` ("Sitzung abgelaufen — bitte den Abruf erneut
+  starten."; before #118 it returned "Netzwerkfehler: —"); the message asks
+  for a new run, which goes through `InitializeSession2` and mints a fresh
+  token. A 401 from a resource endpoint returns
+  `error.token_revoked` (ADR-0005, Invariant 4); the cache is neither
+  invalidated nor retried. The "invalidates the cache, re-mints once, and
+  retries" bullet under Positive consequences was never implemented and
+  contradicts ADR-0005 Invariant 4.
+- **`EndSession` does not clear the cache.** It closes the HTTP connection
+  only; the entry stays in `LocalStorage` until the next `InitializeSession2`
+  overwrites it or the token expires.
+- **Persistence.** The Context says ADR-0003 Q5 confirmed that `LocalStorage`
+  survives restarts. Q5 confirmed only that it is writable; cross-restart
+  persistence was not observed. MoneyMoney's API documentation states that
+  the store is kept per bank access and saved after the script has run
+  (checked 2026-12-11).
+- **Unverified figures.** The latency figures (~200 ms, ~250 ms to ~90 ms)
+  have no measurement in the repository, and MoneyMoney's WebBanking
+  documentation does not describe how it protects `LocalStorage` on disk;
+  the sentence about Keychain-protected encryption is therefore unconfirmed.
+  The short token lifetime is the only mitigation this ADR can rely on.
+- **References.** `CLAUDE.md` was removed from the repository (#41). The
+  7200-second lifetime and the absence of a refresh token for this grant are
+  documented in Zettle's authorization guide (checked 2026-12-11).
