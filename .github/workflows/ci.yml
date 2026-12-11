@@ -106,8 +106,12 @@ jobs:
         run: |
           set -e
           # Primary check: scheme-prefixed URLs.
+          # The one exact-line exception is the Lua match pattern that
+          # M_update._safe_url uses to validate the release link before it
+          # is shown to the user; the plugin never connects to it.
           BAD=$(grep -Eo 'https?://[^"'"'"' ]+' dist/paypal-pos.lua \
             | grep -v 'oauth\.zettle\.com\|purchase\.izettle\.com\|finance\.izettle\.com\|api\.github\.com' \
+            | grep -vxF 'https://github%.com/yves%-vogl/moneymoney%-paypal%-pos%-extension/' \
             || true)
           if [ -n "$BAD" ]; then
             echo "FAIL: unexpected scheme-prefixed hosts in dist/paypal-pos.lua:"

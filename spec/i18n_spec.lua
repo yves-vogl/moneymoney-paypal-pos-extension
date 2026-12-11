@@ -244,3 +244,22 @@ describe("M_i18n.t() Plan 04-02 fee / payout / payment-method keys (D-49 / D-57 
   end)
 
 end)
+
+describe("M_i18n.t() update.available_nolink (MM-C-12)", function()
+  setup(function()
+    Mocks.setup()
+    load_artifact()
+  end)
+  teardown(function()
+    Mocks.teardown()
+  end)
+
+  it("de link-less notice has two placeholders and no URL slot", function()
+    assert.equals("Update verf\xc3\xbcgbar: v1.2.3 (aktuelle Version: v1.0.0)",
+      string.format(M_i18n.t("update.available_nolink"), "v1.2.3", "v1.0.0"))
+  end)
+
+  it("en key exists for parity", function()
+    assert.is_string(M_i18n._strings.en["update.available_nolink"])
+  end)
+end)
