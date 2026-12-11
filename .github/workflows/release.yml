@@ -24,6 +24,11 @@ on:
 permissions:
   contents: read
 
+# Serialise per tag; never cancel a release in flight.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+
 env:
   LC_ALL: C
   MAINTAINER_FINGERPRINT: FDE07046A6178E89ADB57FD3DE300C53D8E18642
@@ -32,6 +37,7 @@ jobs:
   verify-signed-tag:
     name: Verify GPG tag signature
     runs-on: ubuntu-24.04
+    timeout-minutes: 10
     permissions:
       contents: read
     outputs:
@@ -105,6 +111,7 @@ jobs:
     name: Build + test + reproducible build (release)
     needs: verify-signed-tag
     runs-on: ubuntu-24.04
+    timeout-minutes: 15
     permissions:
       contents: read
     steps:
@@ -119,7 +126,7 @@ jobs:
       - name: Set up Lua 5.4
         uses: leafo/gh-actions-lua@32909a2dea0a48c433aec79e7fcd31b4cd55800f # v13.1.0
         with:
-          luaVersion: "5.4"
+          luaVersion: "5.4.9"
 
       - name: Set up LuaRocks
         uses: leafo/gh-actions-luarocks@1c4a92caecc8f6850f673cbadfd57b3e555417ce # v6.1.1
@@ -262,6 +269,7 @@ jobs:
     # change in the happy path.
     needs: [verify-signed-tag, build-test-coverage-repro]
     runs-on: ubuntu-24.04
+    timeout-minutes: 10
     permissions:
       contents: write   # Pitfall 7 mitigation — job-level least-privilege.
     steps:

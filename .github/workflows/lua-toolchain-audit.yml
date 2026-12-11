@@ -37,10 +37,16 @@ on:
 
 permissions: read-all
 
+# Serialise per ref; never cancel a run that may be filing the drift issue.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+
 jobs:
   audit:
     name: Lua toolchain freshness
     runs-on: ubuntu-24.04
+    timeout-minutes: 10
     permissions:
       contents: read
       # Needed to file / update the drift tracking issue.
@@ -54,7 +60,7 @@ jobs:
       - name: Set up Lua 5.4
         uses: leafo/gh-actions-lua@32909a2dea0a48c433aec79e7fcd31b4cd55800f # v13.1.0
         with:
-          luaVersion: "5.4"
+          luaVersion: "5.4.9"
 
       - name: Set up LuaRocks
         uses: leafo/gh-actions-luarocks@1c4a92caecc8f6850f673cbadfd57b3e555417ce # v6.1.1

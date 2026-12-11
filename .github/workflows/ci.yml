@@ -1,10 +1,19 @@
 name: CI
 
 on:
+  # push is limited to main: a PR branch already runs through the
+  # pull_request trigger, so `push: ["**"]` ran every PR commit twice.
   push:
-    branches: ["**"]
+    branches: [main]
   pull_request:
     branches: ["**"]
+
+# One run per change: PR runs are keyed by PR number and superseded by
+# newer pushes to the same PR; pushes to main queue per ref and are never
+# cancelled (the coverage-badge job must finish).
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
   LC_ALL: C
@@ -19,6 +28,7 @@ jobs:
   test:
     name: Lint + tests + reproducible build
     runs-on: ubuntu-24.04
+    timeout-minutes: 15
     permissions:
       contents: read  # lint, test, build, and gate steps only need read access
     outputs:
@@ -36,7 +46,7 @@ jobs:
       - name: Set up Lua 5.4
         uses: leafo/gh-actions-lua@32909a2dea0a48c433aec79e7fcd31b4cd55800f # v13.1.0
         with:
-          luaVersion: "5.4"
+          luaVersion: "5.4.9"
 
       - name: Set up LuaRocks
         uses: leafo/gh-actions-luarocks@1c4a92caecc8f6850f673cbadfd57b3e555417ce # v6.1.1
@@ -233,6 +243,7 @@ jobs:
     name: Refresh coverage badge
     runs-on: ubuntu-24.04
     needs: test
+    timeout-minutes: 5
     # Only push the badge when merging to main; skip on PRs and non-main pushes.
     if: success() && github.ref == 'refs/heads/main' && github.event_name == 'push'
     permissions:
@@ -322,6 +333,7 @@ jobs:
     # fixtures + planning-doc dict-key documentation naming `purchaseUUID1`).
     name: gitleaks secret scan
     runs-on: ubuntu-24.04
+    timeout-minutes: 10
     permissions:
       contents: read
       pull-requests: write   # required so gitleaks can comment on the PR
