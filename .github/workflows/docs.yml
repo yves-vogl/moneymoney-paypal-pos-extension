@@ -20,16 +20,18 @@ on:
 
 permissions: read-all
 
-# Allow only one concurrent Pages deployment per the GitHub-recommended pattern.
-# cancel-in-progress: false lets a running deploy finish; queued runs collapse.
-concurrency:
-  group: pages
-  cancel-in-progress: false
-
 jobs:
   build:
     name: Build mkdocs site
     runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    # Per-ref group: a newer push to the same PR supersedes the running
+    # build. Builds on main / manual dispatch are never cancelled. This is
+    # deliberately NOT the `pages` group, so a PR build can no longer
+    # displace a queued Pages deploy for main.
+    concurrency:
+      group: docs-build-${{ github.event.pull_request.number || github.ref }}
+      cancel-in-progress: ${{ github.event_name == 'pull_request' }}
     permissions:
       contents: read
     steps:
@@ -76,6 +78,13 @@ jobs:
     # from main. PR runs still skip deploy (no artifact uploaded).
     if: (github.event_name == 'push' && github.ref == 'refs/heads/main') || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main')
     runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    # Only one Pages deployment at a time (GitHub-recommended pattern).
+    # cancel-in-progress: false lets a running deploy finish; queued runs
+    # collapse. Scoped to this job so PR builds never join the group.
+    concurrency:
+      group: pages
+      cancel-in-progress: false
     permissions:
       pages: write       # required for actions/deploy-pages
       id-token: write    # required for OIDC verification by deploy-pages

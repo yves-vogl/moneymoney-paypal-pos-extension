@@ -14,22 +14,28 @@ name: SAST
 # Semgrep catches real findings and p/secrets reinforces SEC-01 redaction.
 
 on:
-  # P6.1-R-07: align push trigger with ci.yml (`branches: ["**"]`) so
-  # SAST runs on every branch push, not just main/phase-*. Prevents
-  # developer surprise where SAST findings only surface in a PR rather
-  # than on a feature-branch push. Matches the consistent dev-experience
-  # bar set by ci.yml.
+  # push is limited to main, matching ci.yml: a PR branch already runs
+  # through the pull_request trigger, so `push: ["**"]` ran SAST twice per
+  # PR commit. Branch pushes without a PR are covered once a PR is opened.
   push:
-    branches: ["**"]
+    branches: [main]
   pull_request:
     branches: ["**"]
 
 permissions: read-all
 
+# One run per change: PR runs are keyed by PR number and superseded by
+# newer pushes to the same PR; pushes to main queue per ref and are never
+# cancelled, so every main commit gets a SARIF upload.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   semgrep:
     name: Semgrep SAST
     runs-on: ubuntu-24.04
+    timeout-minutes: 15
     permissions:
       security-events: write
       actions: read

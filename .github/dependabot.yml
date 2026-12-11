@@ -52,6 +52,12 @@ updates:
         update-types:
           - minor
           - patch
+    # MM-CI-16: wait 3 days after a release is published before proposing it,
+    # so a yanked or compromised release is usually withdrawn before a PR
+    # exists. Applies to version updates only; security updates are not
+    # delayed. https://docs.github.com/en/code-security/dependabot/working-with-dependabot/dependabot-options-reference
+    cooldown:
+      default-days: 3
     open-pull-requests-limit: 5
 
   # ── Python CI toolchain (Semgrep, MkDocs + plugins) ─────────────────────
@@ -111,4 +117,10 @@ updates:
         update-types:
           - minor
           - patch
+    # MM-CI-16: wait 3 days after a release is published before proposing it,
+    # so a yanked or compromised release is usually withdrawn before a PR
+    # exists. Applies to version updates only; security updates are not
+    # delayed. https://docs.github.com/en/code-security/dependabot/working-with-dependabot/dependabot-options-reference
+    cooldown:
+      default-days: 3
     open-pull-requests-limit: 5

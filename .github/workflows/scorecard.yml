@@ -17,6 +17,12 @@ on:
 # escalate at the job level below.
 permissions: read-all
 
+# Serialise runs per ref (push, weekly cron, branch_protection_rule can
+# overlap); never cancel one that is publishing results.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+
 jobs:
   analysis:
     name: Scorecard analysis
@@ -24,6 +30,7 @@ jobs:
     # repo (ci/release/commit-lint/sast/docs all use ubuntu-24.04). Avoids
     # silent drift when GitHub flips the `ubuntu-latest` floor.
     runs-on: ubuntu-24.04
+    timeout-minutes: 10
     permissions:
       # Upload findings to the GitHub code-scanning UI.
       security-events: write
