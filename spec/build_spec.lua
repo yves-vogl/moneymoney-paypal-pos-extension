@@ -12,7 +12,7 @@
 --   The restore happens in after_each — even if the it() body errors — so the
 --   working tree is always left clean.
 
--- luacheck: globals _manifest_backup _debug_probe _require_probe _execute_probe
+-- luacheck: globals _manifest_backup _debug_probe _require_probe _execute_probe _gate_probe
 
 local _manifest_path     = "tools/manifest.txt"
 local _dist_path         = "dist/paypal-pos.lua"
@@ -84,6 +84,7 @@ describe("tools/build.lua", function()
     remove_probe("_debug_probe")
     remove_probe("_require_probe")
     remove_probe("_execute_probe")
+    remove_probe("_gate_probe")
     os.remove(_tmp_path)
   end)
 
@@ -120,8 +121,8 @@ describe("tools/build.lua", function()
 
     local output, ok = run_build("")
     assert.is_false(ok, "build should fail when a source calls require()")
-    assert.is_truthy(output:find("require%(") or output:find("require("),
-      "stderr should mention require( (got: " .. tostring(output) .. ")")
+    assert.is_truthy(output:find("require", 1, true),
+      "stderr should mention require (got: " .. tostring(output) .. ")")
   end)
 
   -- [H8] banned call: os.execute ---------------------------------------------
@@ -130,8 +131,8 @@ describe("tools/build.lua", function()
 
     local output, ok = run_build("")
     assert.is_false(ok, "build should fail when a source calls os.execute()")
-    assert.is_truthy(output:find("os%.execute%(") or output:find("os.execute("),
-      "stderr should mention os.execute( (got: " .. tostring(output) .. ")")
+    assert.is_truthy(output:find("os.execute", 1, true),
+      "stderr should mention os.execute (got: " .. tostring(output) .. ")")
   end)
 
   -- [SEC-04] positive case ---------------------------------------------------
@@ -146,5 +147,73 @@ describe("tools/build.lua", function()
     assert.is_truthy(content:find("DEBUG = false"),
       "dist/paypal-pos.lua should contain 'DEBUG = false'")
   end)
+
+  -- [H8 / MM-C-09] equivalent constructs -------------------------------------
+  -- The gate runs on lexer output and matches identifiers, so every shape
+  -- below that reaches a banned global must abort the build, while the same
+  -- text inside comments and strings must not.
+  local bypass_shapes = {
+    { "string-call require",        'local x = require"x"\n' },
+    { "long-string-call require",   "local x = require [[x]]\n" },
+    { "require alias",              "local r = require\n" },
+    { "_G index require",           'local r = _G["require"]\n' },
+    { "_G field io",                "local i = _G.io\n" },
+    { "_ENV identifier",            "local e = _ENV\n" },
+    { "_ENV index",                 'local r = _ENV["require"]\n' },
+    { "load",                       'local f = load("return 1")\n' },
+    { "loadstring",                 'local f = loadstring("return 1")\n' },
+    { "dofile",                     'dofile("x.lua")\n' },
+    { "loadfile",                   'loadfile("x.lua")\n' },
+    { "getfenv",                    "local e = getfenv(1)\n" },
+    { "setfenv",                    "setfenv(1, {})\n" },
+    { "io.read",                    "local l = io.read()\n" },
+    { "io.open",                    'local f = io.open("x")\n' },
+    { "io alias",                   "local i = io\n" },
+    { "os.remove",                  'os.remove("x")\n' },
+    { "os.getenv",                  'local h = os.getenv("HOME")\n' },
+    { "os.exit",                    "os.exit(1)\n" },
+    { "os alias",                   "local o = os\n" },
+    { "os bracket",                 'local x = os["execute"]\n' },
+    { "debug",                      "local d = debug.getinfo(1)\n" },
+    { "package",                    "local p = package.loaded\n" },
+    { "code after block comment",   "--[[ harmless ]] local x = require(\"x\")\n" },
+    { "code after leveled comment", "--[==[ ]] ]==] os.execute('x')\n" },
+    { "concat operand",             'local x = "a"..load("b")\n' },
+    { "quote in comment before code", "-- it's\nlocal x = require\n" },
+    { "DEBUG after block comment",  "--[[ c ]] DEBUG = true\n" },
+    { "DEBUG on split line",        "DEBUG =\n  true\n" },
+  }
+
+  for _, shape in ipairs(bypass_shapes) do
+    it("aborts on bypass shape: " .. shape[1], function()
+      inject_probe("_gate_probe", shape[2])
+      local output, ok = run_build("")
+      assert.is_false(ok, "build must reject: " .. shape[2])
+      assert.is_truthy(output:find("BUILD ERROR", 1, true),
+        "expected BUILD ERROR (got: " .. tostring(output) .. ")")
+      assert.is_truthy(output:find("_gate_probe.lua:", 1, true),
+        "expected file:line in the message (got: " .. tostring(output) .. ")")
+    end)
+  end
+
+  local harmless_shapes = {
+    { "line comment",          '-- require("x") io.open os.execute DEBUG = true\n' },
+    { "block comment",         "--[[ require(\"x\")\nio.open(\"y\") ]]\nlocal ok = 1\n" },
+    { "string literal",        'local s = "require(\\"x\\") os.execute DEBUG = true"\n' },
+    { "long string literal",   "local s = [[ require 'x' io.open _G ]]\n" },
+    { "-- inside string",      'local s = "a -- b"\nlocal t = 1\n' },
+    { "quote in comment",      "-- it's \"quoted\nlocal ok = 1\n" },
+    { "member names",          "local t = {}\nt.load = 1\nt.require = 2\nlocal v = t:debug()\n" },
+    { "allowed os members",    "local n = os.time() + #os.date('%Y')\n" },
+    { "DEBUG compare",         "local v = DEBUG == true\n" },
+  }
+
+  for _, shape in ipairs(harmless_shapes) do
+    it("accepts harmless shape: " .. shape[1], function()
+      inject_probe("_gate_probe", shape[2])
+      local output, ok = run_build("")
+      assert.is_true(ok, "build must accept: " .. shape[2] .. " (got: " .. tostring(output) .. ")")
+    end)
+  end
 
 end)
