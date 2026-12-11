@@ -1,0 +1,30 @@
+{
+  "_source": "synthetic: purchase record without timestamp (issue #106 MM-C-01)",
+  "purchases": [
+    {
+      "purchaseUUID1": "55555555-5555-5555-5555-555555555555",
+      "amount": 700,
+      "vatAmount": 0,
+      "currency": "EUR",
+      "purchaseNumber": 1005,
+      "refund": false,
+      "refunded": false,
+      "products": [],
+      "payments": [],
+      "groupedVatAmounts": {}
+    },
+    {
+      "purchaseUUID1": "11111111-1111-1111-1111-111111111111",
+      "amount": 500,
+      "vatAmount": 0,
+      "currency": "EUR",
+      "timestamp": "2026-05-15T10:30:00.000+0000",
+      "purchaseNumber": 1001,
+      "refund": false,
+      "refunded": false,
+      "products": [],
+      "payments": [],
+      "groupedVatAmounts": {}
+    }
+  ]
+}

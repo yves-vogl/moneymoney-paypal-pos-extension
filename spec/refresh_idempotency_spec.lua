@@ -32,6 +32,34 @@ local function load_artifact()
   dofile("dist/paypal-pos.lua")
 end
 
+-- MM-C-05: MoneyMoney identifies a transaction by booking day, amount, name
+-- and purpose -- NOT by transactionCode. This helper builds the identity
+-- tuple multiset so a refresh that shifts any of the four fields (e.g. a
+-- bookingDate derived from os.time()) is detected as a new entry.
+local function identity_set(result)
+  local s = {}
+  if type(result) == "table" and type(result.transactions) == "table" then
+    for _, t in ipairs(result.transactions) do
+      local key = table.concat({
+        tostring(t.bookingDate), tostring(t.amount),
+        tostring(t.name), tostring(t.purpose),
+      }, "\31")
+      s[key] = (s[key] or 0) + 1
+    end
+  end
+  return s
+end
+
+local function assert_same_identities(r1, r2, label)
+  local a, b = identity_set(r1), identity_set(r2)
+  for k, n in pairs(a) do
+    assert.equals(n, b[k], label .. ": identity tuple missing/changed on second refresh")
+  end
+  for k, n in pairs(b) do
+    assert.equals(n, a[k], label .. ": NEW identity tuple on second refresh")
+  end
+end
+
 -- ---------------------------------------------------------------------------
 describe("RefreshAccount idempotency (TEST-03 / SALE-02 / SALE-05 / D-39)", function()
 
@@ -127,6 +155,7 @@ describe("RefreshAccount idempotency (TEST-03 / SALE-02 / SALE-05 / D-39)", func
       assert.is_true(seen[t.transactionCode] ~= nil,
         "NEW transactionCode on second refresh: " .. tostring(t.transactionCode))
     end
+    assert_same_identities(result1, result2, "simple_sale")
   end)
 
   it("double-refresh of purchase_with_vat_and_tip preserves transactionCode stability", function()
@@ -148,6 +177,7 @@ describe("RefreshAccount idempotency (TEST-03 / SALE-02 / SALE-05 / D-39)", func
       assert.is_true(seen[t.transactionCode] ~= nil,
         "NEW transactionCode on second refresh: " .. tostring(t.transactionCode))
     end
+    assert_same_identities(result1, result2, "vat_and_tip")
   end)
 
   it("double-refresh of purchase_refund preserves transactionCode stability (D-32 / D-38)", function()
@@ -180,6 +210,51 @@ describe("RefreshAccount idempotency (TEST-03 / SALE-02 / SALE-05 / D-39)", func
       assert.is_true(seen[t.transactionCode] ~= nil,
         "NEW transactionCode on second refresh: " .. tostring(t.transactionCode))
     end
+    assert_same_identities(result1, result2, "refund")
+  end)
+
+  -- MM-C-01 / MM-C-05: a record without timestamp must not enter the result
+  -- with an os.time()-derived bookingDate. The second refresh runs two days
+  -- later (os.time stubbed); the identity-tuple set must be unchanged.
+  it("double-refresh across a day boundary keeps identity tuples stable for a timestamp-less purchase (MM-C-01)", function()
+    local orgUuid = "org-mmc01"
+    LocalStorage["zettle:" .. orgUuid] = JSON():set({
+      access_token = "AT-VALID",
+      expires_at   = os.time() + 30 * 86400,
+      obtained_at  = os.time(),
+      client_id    = "client-x",
+      uuid         = "u-1",
+      publicName   = "Beispiel Caf\195\169",
+    }):json()
+    local account = { accountNumber = orgUuid, currency = "EUR", balance = 0 }
+    local real_time = os.time
+    local function queue()
+      Mocks.push_response({ content = Fixtures.load("purchases/purchase_missing_timestamp") })
+      Mocks.push_response({ content = Fixtures.load("finance/finance_balance_liquid") })
+      Mocks.push_response({ content = Fixtures.load("finance/finance_balance_preliminary") })
+      Mocks.push_response({ content = Fixtures.load("finance/finance_empty") })
+    end
+    local ok, err = pcall(function()
+      queue()
+      local r1 = RefreshAccount(account, 0)
+      -- Why: the spec simulates a later day; rawset avoids luacheck's read-only
+      -- stdlib field warning and is restored below.
+      rawset(os, "time", function(...)
+        if select("#", ...) > 0 then return real_time(...) end
+        return real_time() + 2 * 86400
+      end)
+      queue()
+      local r2 = RefreshAccount(account, 0)
+      assert.is_table(r1)
+      assert.is_table(r2)
+      for _, t in ipairs(r1.transactions) do
+        assert.is_nil(t.transactionCode:find("55555555", 1, true),
+          "timestamp-less purchase must be dropped, not booked with os.time()")
+      end
+      assert_same_identities(r1, r2, "missing_timestamp")
+    end)
+    rawset(os, "time", real_time)
+    assert.is_true(ok, tostring(err))
   end)
 
   -- -------------------------------------------------------------------------
@@ -435,6 +510,7 @@ describe("Phase-4 D-58 idempotency extensions (CONTEXT D-58 / RESEARCH §10.3)",
       assert.is_true(codes1[t.transactionCode] ~= nil,
         "D-58 case 2: NEW transactionCode on second refresh: " .. tostring(t.transactionCode))
     end
+    assert_same_identities(r1, r2, "d58-2")
   end)
 
   -- -------------------------------------------------------------------------
@@ -467,6 +543,7 @@ describe("Phase-4 D-58 idempotency extensions (CONTEXT D-58 / RESEARCH §10.3)",
       "second refresh must contain SAME fee transactionCode " .. fee_code_expected)
     assert.equals(fee1.transactionCode, fee2.transactionCode,
       "D-58 case 3: per-sale fee transactionCode must be byte-identical across refreshes")
+    assert_same_identities(r1, r2, "d58-3")
   end)
 
   -- -------------------------------------------------------------------------
@@ -517,6 +594,7 @@ describe("Phase-4 D-58 idempotency extensions (CONTEXT D-58 / RESEARCH §10.3)",
       "second refresh must contain SAME aggregate transactionCode " .. agg_code_expected)
     assert.equals(agg1.transactionCode, agg2.transactionCode,
       "D-58 case 4a: aggregate transactionCode must be byte-identical across refreshes")
+    assert_same_identities(r1, r2, "d58-4a")
   end)
 
   it("D-58 case 4b: BL-03 documented limitation — when Zettle back-fills fee linkage between refreshes, per-sale row appears alongside surviving aggregate row (NOT prevented in v0.2.0; ADR-0004 known-limitation contract)", function()

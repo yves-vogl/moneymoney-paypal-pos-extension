@@ -325,7 +325,7 @@ describe("M_mapping", function()
 
   it("purchase_to_transaction does not crash on out-of-range month 00 (S-02)", function()
     -- Month 00 is outside [1..12]; _MONTH_DAYS[0]=nil causes arithmetic crash without guard.
-    -- After fix: must return a table using os.time() fallback for bookingDate.
+    -- After fix: record is dropped (nil); no os.time() fallback (MM-C-01).
     local p = {
       purchaseUUID1  = "uuid-s02-month00",
       amount         = 100,
@@ -338,8 +338,8 @@ describe("M_mapping", function()
     local ok, result = pcall(M_mapping.purchase_to_transaction, p)
     assert.is_true(ok,
       "purchase_to_transaction must not crash on month=00 (S-02), error: " .. tostring(result))
-    assert.is_table(result,
-      "purchase_to_transaction must return a table (os.time() fallback) for month=00 (S-02)")
+    assert.is_nil(result,
+      "purchase_to_transaction must drop the record (nil, no os.time() fallback) for month=00 (S-02 / MM-C-01)")
   end)
 
   it("purchase_to_transaction does not crash on out-of-range month 13 (S-02)", function()
@@ -356,12 +356,12 @@ describe("M_mapping", function()
     local ok, result = pcall(M_mapping.purchase_to_transaction, p)
     assert.is_true(ok,
       "purchase_to_transaction must not crash on month=13 (S-02), error: " .. tostring(result))
-    assert.is_table(result,
-      "purchase_to_transaction must return a table (os.time() fallback) for month=13 (S-02)")
+    assert.is_nil(result,
+      "purchase_to_transaction must drop the record (nil, no os.time() fallback) for month=13 (S-02 / MM-C-01)")
   end)
 
   it("purchase_to_transaction does not crash on out-of-range day 00 (S-02)", function()
-    -- Day 00 should be caught by the D guard and trigger os.time() fallback.
+    -- Day 00 is caught by the D guard and the record is dropped.
     local p = {
       purchaseUUID1  = "uuid-s02-day00",
       amount         = 300,
@@ -374,8 +374,8 @@ describe("M_mapping", function()
     local ok, result = pcall(M_mapping.purchase_to_transaction, p)
     assert.is_true(ok,
       "purchase_to_transaction must not crash on day=00 (S-02), error: " .. tostring(result))
-    assert.is_table(result,
-      "purchase_to_transaction must return a table (os.time() fallback) for day=00 (S-02)")
+    assert.is_nil(result,
+      "purchase_to_transaction must drop the record (nil, no os.time() fallback) for day=00 (S-02 / MM-C-01)")
   end)
 
   -- -------------------------------------------------------------------------
