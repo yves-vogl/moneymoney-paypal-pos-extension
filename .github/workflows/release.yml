@@ -274,10 +274,14 @@ jobs:
           # automatically strip the trailing '-----BEGIN PGP SIGNATURE-----'
           # block. The sed pass is a belt-and-braces secondary scrub in
           # case any sub-field unexpectedly retains armor lines.
-          git tag -l --format='%(contents:subject)%n%n%(contents:body)' "${TAG}" \
+          # for-each-ref has no %n placeholder; %0a is its hex escape for a
+          # newline (with %n the v1.0.1 and v1.0.2 notes began "vX.Y.Z%n%n").
+          git tag -l --format='%(contents:subject)%0a%0a%(contents:body)' "${TAG}" \
             | sed '/^-----BEGIN PGP SIGNATURE-----/,/^-----END PGP SIGNATURE-----/d' \
             > dist/release-notes.md
-          if [ ! -s dist/release-notes.md ]; then
+          # Fall back when the notes hold no visible text (the separator
+          # alone is two newlines, so a size test would never trigger).
+          if ! grep -q "[^[:space:]]" dist/release-notes.md; then
             # Fallback: extract this version's section from CHANGELOG.md
             # (lines between `## [VERSION]` and the next `## [`).
             VERSION="${TAG#v}"
