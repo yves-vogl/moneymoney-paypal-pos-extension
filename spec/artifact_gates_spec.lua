@@ -224,12 +224,12 @@ describe("tools/check_artifact.lua", function()
       bad('local P = "https://github.com/"', "generic github")
     end)
 
-    it("accepts the update module's scheme + constant API host concatenation", function()
-      good('M_update.API_HOST = "api.github.com"\n'
-        .. 'local u = "https://" .. M_update.API_HOST .. "/repos"', "constant api host")
-      bad('M_update.API_HOST = "evil.io"\n'
-        .. 'local u = "https://" .. M_update.API_HOST .. "/repos"', "constant not allowlisted")
-      bad('local u = "https://" .. M_update.OTHER .. "/repos"', "other operand")
+    it("accepts the real update URL literal and rejects assembling it", function()
+      good('M_update.LATEST_RELEASE_URL = "https://api.github.com/repos/yves-vogl/'
+        .. 'moneymoney-paypal-pos-extension/releases/latest"', "full update url")
+      bad('local u = "https://" .. "api.github.com" .. "/repos"', "assembled from parts")
+      bad('M_update.API_HOST = "api.github.com"\n'
+        .. 'local u = "https://" .. M_update.API_HOST', "no concatenation allowance")
     end)
 
     it("ignores dotted i18n key namespaces", function()

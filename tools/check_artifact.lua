@@ -121,28 +121,6 @@ local function bare_host_tokens(value)
   return found
 end
 
--- Checks that every `M_update.API_HOST = "<literal>"` assignment in the code
--- uses an allowlisted host. Returns the number of assignments and a list of
--- problems.
-local function api_host_assignments(code, strings_by_pos)
-  local count, problems = 0, {}
-  local init = 1
-  while true do
-    local s, e = code:find("M_update%.API_HOST%s*=", init)
-    if not s then break end
-    if code:sub(e + 1, e + 1) ~= "=" then
-      count = count + 1
-      local after = code:match("^%s*()", e + 1)
-      local rec = strings_by_pos[after]
-      if not rec or not M.ALLOWED_HOSTS[rec.value] then
-        problems[#problems + 1] = "M_update.API_HOST must be assigned an allowlisted host literal"
-      end
-    end
-    init = e + 1
-  end
-  return count, problems
-end
-
 function M.check_egress(source)
   local findings = {}
   local code, strings = lex.strip(source)
@@ -150,25 +128,14 @@ function M.check_egress(source)
     return { finding(0, "lexer: " .. tostring(strings)) }
   end
 
-  local strings_by_pos = {}
-  for _, rec in ipairs(strings) do strings_by_pos[rec.pos] = rec end
-
-  local host_assignments, host_problems = api_host_assignments(code, strings_by_pos)
-  for _, p in ipairs(host_problems) do findings[#findings + 1] = finding(0, p) end
-
   for _, rec in ipairs(strings) do
     local value = rec.value
     if value ~= M.UPDATE_LINK_PATTERN then
       -- A scheme-only literal is only ever used to build a URL by
       -- concatenation, which hides the host from every static check.
       if value:match("^%a[%w%+%.%-]*://$") then
-        local tail = code:sub(rec.pos + 2)
-        local allowed = host_assignments > 0 and #host_problems == 0
-          and tail:match("^%s*%.%.%s*M_update%.API_HOST%f[^%w_]") ~= nil
-        if not allowed then
-          findings[#findings + 1] = finding(rec.line,
-            string.format("scheme-only literal %q used for URL concatenation", value))
-        end
+        findings[#findings + 1] = finding(rec.line,
+          string.format("scheme-only literal %q used for URL concatenation", value))
       end
       if not value:match("^%a[%w%+%.%-]*://$") then
         for _, p in ipairs(url_problems(value)) do
@@ -201,9 +168,9 @@ end
 
 function M.check_d79(source)
   local findings = {}
-  local code, _, comments = lex.strip(source)
+  local code, lex_err, comments = lex.strip(source)
   if not code then
-    return { finding(0, "lexer: " .. tostring(_)) }
+    return { finding(0, "lexer: " .. tostring(lex_err)) }
   end
 
   local sentinel_lines = {}
