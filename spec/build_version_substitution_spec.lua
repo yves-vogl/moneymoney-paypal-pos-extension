@@ -48,13 +48,19 @@ local function read_file(path)
   return content
 end
 
+-- Every build invocation starts from a clean ref environment. release.yml runs
+-- busted with GITHUB_REF_TYPE=tag and the tag in GITHUB_REF_NAME; a spec that
+-- overrides only one of them would inherit the other and trip the strict
+-- tag gate (MM-C-13) in the release job while passing in PR CI.
+local CLEAN_REF_ENV = "env -u GITHUB_REF_NAME -u GITHUB_REF_TYPE "
+
 -- Run `tools/build.lua` with an env prefix and the tmp BUILD_OUT_PATH.
 -- The env prefix is shell-prepended exactly as before (callers pass things
 -- like "GITHUB_REF_NAME=v1.0.0" or "env -u GITHUB_REF_NAME").
 -- Returns (ok, out_path) so callers can read the artifact at out_path.
 local function run_build(env_prefix)
   local out_path = fresh_tmp_path()
-  local cmd = (env_prefix or "")
+  local cmd = CLEAN_REF_ENV .. (env_prefix or "")
     .. " BUILD_OUT_PATH=" .. out_path
     .. " lua tools/build.lua >/dev/null 2>&1"
   local ok = os.execute(cmd)
@@ -168,7 +174,7 @@ describe("BUILD-03: __VERSION__ substitution (D-73)", function()
     -- Route both through BUILD_OUT_PATH so the verify pair also lands
     -- on tmpfiles instead of dist/.
     local out_path = fresh_tmp_path()
-    local cmd = "GITHUB_REF_NAME=v1.0.0 BUILD_OUT_PATH=" .. out_path
+    local cmd = CLEAN_REF_ENV .. "GITHUB_REF_NAME=v1.0.0 BUILD_OUT_PATH=" .. out_path
       .. " lua tools/build.lua --verify >/dev/null 2>&1"
     local ok1 = os.execute(cmd)
     local ok2 = os.execute(cmd)
@@ -188,7 +194,7 @@ end)
 -- Run the build with a shell env prefix and capture merged output + exit code.
 local function run_build_capture(env_prefix)
   local out_path = fresh_tmp_path()
-  local cmd = (env_prefix or "")
+  local cmd = CLEAN_REF_ENV .. (env_prefix or "")
     .. " BUILD_OUT_PATH=" .. out_path
     .. " lua tools/build.lua 2>&1; echo __EXIT__:$?"
   local h = io.popen(cmd, "r")

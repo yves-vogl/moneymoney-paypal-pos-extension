@@ -100,6 +100,14 @@ jobs:
           echo "coverage_pct=${TOTAL_COV_FULL}" >> "$GITHUB_OUTPUT"
           echo "coverage_int=${TOTAL_COV}"      >> "$GITHUB_OUTPUT"
 
+      - name: Re-run the suite with the ref env release.yml sees
+        # release.yml runs busted with GITHUB_REF_TYPE=tag and the tag in
+        # GITHUB_REF_NAME. A spec that depends on the ambient ref env (for
+        # example by overriding only one of the two) passes here and fails
+        # in the release job, which then cannot publish. Inline assignments
+        # are used because steps cannot override GITHUB_* defaults via env:.
+        run: env GITHUB_REF_TYPE=tag GITHUB_REF_NAME=v1.0.0 busted spec/
+
       - name: Build amalgamated artifact
         run: lua tools/build.lua
 
