@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.0.2] - 2026-12-11
+
 ### Sicherheit
 
 - **Update-Check ist jetzt opt-in
@@ -340,6 +342,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - GitHub-Sponsors-Funding-Metadaten (`.github/FUNDING.yml`) und
   *Unterstützen*-Abschnitt im README.
 
-[Unreleased]: https://github.com/yves-vogl/moneymoney-paypal-pos-extension/compare/v1.0.1...HEAD
-[1.0.1]: https://github.com/yves-vogl/moneymoney-paypal-pos-extension/releases/tag/v1.0.1
+[Unreleased]: https://github.com/yves-vogl/moneymoney-paypal-pos-extension/compare/v1.0.2...HEAD
+[1.0.2]: https://github.com/yves-vogl/moneymoney-paypal-pos-extension/compare/v1.0.1...v1.0.2
+[1.0.1]: https://github.com/yves-vogl/moneymoney-paypal-pos-extension/compare/v1.0.0...v1.0.1
 [1.0.0]: https://github.com/yves-vogl/moneymoney-paypal-pos-extension/releases/tag/v1.0.0
