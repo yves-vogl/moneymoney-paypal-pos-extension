@@ -26,7 +26,7 @@ permissions: read-all
 
 # One run per change: PR runs are keyed by PR number and superseded by
 # newer pushes to the same PR; pushes to main queue per ref and are never
-# cancelled (the coverage-badge job must finish).
+# cancelled, so every main commit gets a SARIF upload.
 concurrency:
   group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
