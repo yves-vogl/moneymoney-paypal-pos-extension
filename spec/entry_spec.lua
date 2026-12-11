@@ -484,12 +484,12 @@ describe("RefreshAccount Phase-3 pipeline (SALE-01..06+08 / D-31 / D-33 / D-37 /
     )
   end)
 
-  it("RefreshAccount returns error.network when cached_token is nil (D-41)", function()
+  it("RefreshAccount returns error.session_expired when cached_token is nil (D-41 / MM-C-10)", function()
     -- Deliberately do NOT call seed_token — LocalStorage has no entry for org-no-token.
     local result = RefreshAccount({ accountNumber = "org-no-token", currency = "EUR", balance = 0 }, 0)
     assert.is_string(result, "expected error string when no token in cache")
-    assert.equals(M_i18n.t("error.network", "\xe2\x80\x94"), result,
-      "D-41: result must be German error.network with em-dash suffix")
+    assert.equals(M_i18n.t("error.session_expired"), result,
+      "D-41: result must be the German error.session_expired message")
   end)
 
   it("RefreshAccount returns transactions for purchase_simple_sale fixture (happy path)", function()

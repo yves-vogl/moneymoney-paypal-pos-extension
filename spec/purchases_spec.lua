@@ -103,16 +103,16 @@ describe("M_purchases", function()
   end)
 
   -- -------------------------------------------------------------------------
-  -- Test 4: limit=200 must appear in the query string (RESEARCH §1 / A1)
+  -- Test 4: limit=1000 must appear in the query string (RESEARCH §1 / A1)
   -- -------------------------------------------------------------------------
 
-  it("fetch includes limit=200 query param (RESEARCH §1 / A1)", function()
+  it("fetch includes limit=1000 query param (RESEARCH §1 / A1 / MM-C-07)", function()
     Mocks.push_response({ content = "{}" })
     M_purchases.fetch(1700000000, "AT-VALID", nil)
     assert.is_not_nil(Mocks._last_request, "expected a request to have been made")
     local url = Mocks._last_request.url
-    assert.is_not_nil(url:find("limit=200", 1, true),
-      "URL must include limit=200, got: " .. url)
+    assert.is_not_nil(url:find("limit=1000", 1, true),
+      "URL must include limit=1000, got: " .. url)
   end)
 
   -- -------------------------------------------------------------------------

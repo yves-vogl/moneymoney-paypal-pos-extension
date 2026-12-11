@@ -70,7 +70,7 @@ function M_purchases.fetch(clamped_since, bearer, cursor)
   -- Build query param table; _url_encode_query sorts keys alphabetically.
   local q = {
     descending = "false",
-    limit      = "200",
+    limit      = "1000",
     startDate  = _iso8601_utc(clamped_since),
   }
   -- lastPurchaseHash is omitted on the first page (cursor nil) and on empty cursor

@@ -9,7 +9,7 @@
 -- network calls. Plan 03-05 passes M_purchases.fetch as the callback.
 
 -- Module-level constant: safety guard against infinite loops on malformed responses.
--- 50 pages x 200 records per page = 10,000 purchases — well above any 90-day window
+-- 50 pages x 1000 records per page = 50,000 purchases — well above any 90-day window
 -- for typical German merchants (D-33 clamps to 90 days, RESEARCH §1 "Typical page count").
 local MAX_PAGES = 50
 
@@ -20,7 +20,7 @@ local MAX_PAGES = 50
 --   status:     HTTP status integer, or nil on network failure
 --   raw:        raw response body string (forwarded to M_errors.from_http_status)
 --
--- initial_params: table of query parameters for the first page (e.g. {startDate=..., limit=200})
+-- initial_params: table of query parameters for the first page (e.g. {startDate=..., limit=1000})
 --   The caller's table is NEVER mutated (T-03-W3a-02 / D-02 defence): a local copy is made.
 --
 -- Termination (RESEARCH §2a, both conditions, Anti-Pattern #1):
