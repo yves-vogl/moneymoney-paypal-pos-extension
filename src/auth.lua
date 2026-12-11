@@ -44,18 +44,32 @@ end
 
 -- M_auth._extract_client_id(jwt) -> string|nil
 -- Read the client identity from the JWT's own public payload (D-22).
--- Priority order: aud (string) -> aud[1] (array) -> client_id (string) -> nil.
+-- MM-C-11 / D-22 (planning decision): the `aud` claim is used only when it is
+-- UUID-shaped (Zettle client ids are UUIDs; some API keys carry a non-UUID
+-- audience such as "iZettle"). Otherwise a UUID-shaped `client_id` claim wins.
+-- If neither claim is UUID-shaped the previous behaviour is kept:
+-- aud (string) -> aud[1] (array) -> client_id (string) -> nil.
 -- Runs synchronously, zero network calls; a malformed key returns nil so
 -- InitializeSession2 (Wave 3) can fail fast with error.invalid_grant.
+local function _is_uuid(v)
+  return type(v) == "string"
+    and v:match("^%x%x%x%x%x%x%x%x%-%x%x%x%x%-%x%x%x%x%-%x%x%x%x%-%x%x%x%x%x%x%x%x%x%x%x%x$") ~= nil
+end
+
 function M_auth._extract_client_id(jwt)
   local payload = M_auth._decode_jwt_payload(jwt)
   if not payload then return nil end
   local aud = payload.aud
-  if type(aud) == "string" and #aud > 0 then return aud end
-  if type(aud) == "table" and type(aud[1]) == "string" and #aud[1] > 0 then
-    return aud[1]
+  local aud_s = nil
+  if type(aud) == "string" and #aud > 0 then
+    aud_s = aud
+  elseif type(aud) == "table" and type(aud[1]) == "string" and #aud[1] > 0 then
+    aud_s = aud[1]
   end
   local cid = payload.client_id
+  if _is_uuid(aud_s) then return aud_s end
+  if _is_uuid(cid) then return cid end
+  if aud_s then return aud_s end
   if type(cid) == "string" and #cid > 0 then return cid end
   return nil
 end

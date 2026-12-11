@@ -246,6 +246,29 @@ describe("M_auth", function()
     assert.equals("cid-x", cid)
   end)
 
+  -- MM-C-11 / D-22: aud is used only if UUID-shaped; else client_id (UUID-shaped).
+  it("_extract_client_id prefers UUID-shaped client_id over non-UUID aud (MM-C-11)", function()
+    -- {"aud":"iZettle","client_id":"3f2504e0-4f89-41d3-9a0c-0305e82c3301"}
+    local cid = M_auth._extract_client_id(
+      "hdr.eyJhdWQiOiJpWmV0dGxlIiwiY2xpZW50X2lkIjoiM2YyNTA0ZTAtNGY4OS00MWQzLTlhMGMtMDMwNWU4MmMzMzAxIn0.sig")
+    assert.equals("3f2504e0-4f89-41d3-9a0c-0305e82c3301", cid)
+  end)
+
+  it("_extract_client_id keeps UUID-shaped aud (MM-C-11)", function()
+    -- {"aud":"3f2504e0-4f89-41d3-9a0c-0305e82c3301"}
+    local cid = M_auth._extract_client_id(
+      "hdr.eyJhdWQiOiIzZjI1MDRlMC00Zjg5LTQxZDMtOWEwYy0wMzA1ZTgyYzMzMDEifQ.sig")
+    assert.equals("3f2504e0-4f89-41d3-9a0c-0305e82c3301", cid)
+  end)
+
+  it("_extract_client_id keeps legacy behaviour when no claim is UUID-shaped (MM-C-11)", function()
+    -- {"aud":"iZettle"} -> aud; {"aud":"iZettle","client_id":"cid-x"} -> aud
+    assert.equals("iZettle",
+      M_auth._extract_client_id("hdr.eyJhdWQiOiJpWmV0dGxlIn0.sig"))
+    assert.equals("iZettle",
+      M_auth._extract_client_id("hdr.eyJhdWQiOiJpWmV0dGxlIiwiY2xpZW50X2lkIjoiY2lkLXgifQ.sig"))
+  end)
+
   it("_extract_client_id returns nil when neither aud nor client_id", function()
     -- {"sub":"x"} => eyJzdWIiOiJ4In0
     local cid = M_auth._extract_client_id("hdr.eyJzdWIiOiJ4In0.sig")
@@ -401,6 +424,23 @@ describe("M_auth", function()
       assert.equals(M_i18n.t("error.token_revoked"), result,
         "ERR-04: result must equal the M_i18n.t('error.token_revoked') value verbatim "
         .. "(no rewrapping by error.network or other layers).")
+    end)
+  end)
+
+  describe("MM-C-02 real Zettle revoked-token body", function()
+    it("RefreshAccount returns error.token_revoked when purchases page 1 is the users_self_unauthorized fixture", function()
+      LocalStorage["zettle:org-mmc02"] = JSON():set({
+        access_token = "AT-WAS-VALID",
+        expires_at   = os.time() + 7200,
+        obtained_at  = os.time(),
+        client_id    = "client-x",
+        uuid         = "u-1",
+        publicName   = "Beispiel Caf\195\169",
+      }):json()
+      Mocks.push_response({ content = Fixtures.load("auth/users_self_unauthorized") })
+
+      local result = RefreshAccount({ accountNumber = "org-mmc02", currency = "EUR", balance = 0 }, 0)
+      assert.equals(M_i18n.t("error.token_revoked"), result)
     end)
   end)
 
