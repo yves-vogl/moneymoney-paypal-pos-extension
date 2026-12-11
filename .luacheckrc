@@ -12,8 +12,9 @@ files["tools/**"] = { std = "lua54" }
 --   * io, debug, package, load, loadstring, dofile, loadfile, require, _G and
 --     print are NOT in this std. print is re-added for src/log.lua only
 --     (D-79 emission point), see the per-file override below.
--- luacheck does not report the `_ENV` identifier; tools/build.lua's
--- check_source rejects it at build time instead.
+-- luacheck reports reads of the global `_ENV` (W113) but not a
+-- `local _ENV = ...` rebinding or an `_ENV` parameter; tools/build.lua's
+-- check_source rejects the `_ENV` identifier at build time to cover those.
 stds.mm_sandbox = {
   read_globals = {
     -- base library: only what src/ uses

@@ -37,8 +37,9 @@ local SENTINEL      = "-- paypal-pos build: complete\n"
 -- `local r = require`, `_G["require"]` and `load(...)` are all caught.
 -- Member selectors (`t.load`, `t:debug()`) are not bare identifiers and pass.
 -- luacheck with the restricted `mm_sandbox` std (.luacheckrc) is the primary
--- H8 gate; this one is the build-time backstop and additionally rejects the
--- `_ENV` identifier, which luacheck does not report.
+-- H8 gate; this one is the build-time backstop. It also rejects every `_ENV`
+-- identifier: luacheck reports reads of the global `_ENV` (W113) but not a
+-- `local _ENV = ...` rebinding or an `_ENV` parameter.
 
 local BANNED_IDENTIFIERS = {
   require = true, dofile = true, loadfile = true, load = true,
