@@ -2,7 +2,8 @@
 
 ## Status
 
-ACCEPTED
+ACCEPTED. The open probes and the gate wording are updated in
+"Amendment 2026-12 (review #114)" at the end.
 
 ## Date
 
@@ -57,3 +58,34 @@ MoneyMoney's Protokoll panel.
 - **Q8 (resolved + bonus):** TLS verification is safe; no certificate pinning needed.
   Phase 2 error-handling explicitly does NOT rely on `pcall` for connection-level
   failures — `http.lua` uses MM's documented error-return pattern instead.
+
+## Amendment 2026-12 (review #114)
+
+State of the open probes and of the gates this ADR justifies, checked
+against the code on 2026-12-11.
+
+- **Q1 gate.** The H8 gate is no longer a line match on `require(` and
+  similar calls. `.luacheckrc` restricts `src/**` to the `mm_sandbox` std, and
+  `tools/build.lua` rejects the identifiers `require`, `dofile`, `loadfile`,
+  `load`, `loadstring`, `io`, `_G`, `_ENV`, `debug`, `package`, `getfenv` and
+  `setfenv`, plus every `os.*` member except `os.time` and `os.date`, on
+  lexer output. The decision itself is unchanged: this is project discipline,
+  MoneyMoney does not enforce it.
+- **Q2 (redirects).** Still no observation recorded. `src/http.lua` contains
+  no redirect-follow loop.
+- **Q3 (Finance host).** No live probe result was recorded in this ADR. The
+  host constant `finance.izettle.com` is hard-coded in `src/finance.lua`;
+  Zettle's "Fetch account transactions" guide names only the path
+  (`/v2/accounts/{accountTypeGroup}/transactions`), not the host (checked
+  2026-12-11).
+- **Q5 (persistence).** Cross-restart persistence is still unobserved, and
+  the promised log line that would surface it was not added:
+  `M_auth.cached_token` logs only on expiry.
+- **Q6 (client_id).** Resolved by design, not by a constant: `client_id` is
+  read from the API key's own JWT payload (`aud` if UUID-shaped, else a
+  UUID-shaped `client_id` claim; since #116).
+- **Q9.** ADR-0005 expects a Q9 row for `MM.sleep`; none was ever added.
+- **Q8 in use.** The opt-in update check (#116) relies on this row: `pcall`
+  cannot catch a TLS failure, so for users who enable the check a failing
+  TLS connection to `api.github.com` can abort the refresh (see
+  `SECURITY.md`). The check runs after the data fetch and is off by default.

@@ -2,7 +2,8 @@
 
 ## Status
 
-ACCEPTED
+ACCEPTED. See "Amendment 2026-12 (review #114)" at the end for changes since
+the original text.
 
 ## Date
 
@@ -497,3 +498,33 @@ phase. Plan 05-02's spec-level coverage is the only new artifact for
   assertion-grant; `SEC-03` / `AUTH-05` invariants.
 - ADR-0004 (Finance API scope) — 401-on-first-Finance precedent that
   feeds into Invariant 4's framing.
+
+## Amendment 2026-12 (review #114)
+
+Checked against `src/http.lua`, `src/entry.lua` and `src/pagination.lua` on
+2026-12-11. The invariants stand; these statements changed or never held.
+
+- **Invariant 3, header casing.** `Retry-After` is looked up
+  case-insensitively (`Retry-after`, `RETRY-AFTER`, ...), not only in the
+  canonical and lower-case spellings (#116).
+- **Invariants 1 and 4, token-revoked bodies.** `M_http._infer_status` maps
+  the body errors `unauthorized` and `invalid_token` to 401 and
+  `insufficient_scope` and `access_denied` to 403 (#116). A revoked token on a
+  resource endpoint therefore reaches the Invariant 4 path
+  (`error.token_revoked`) instead of being classified as 400.
+- **Missing or expired cached token.** `RefreshAccount` returns the new key
+  `error.session_expired` ("Sitzung abgelaufen — bitte den Abruf erneut
+  starten.") when `M_auth.cached_token` returns nil (#118). It does not re-mint
+  (see Invariant 4); the earlier "Netzwerkfehler: —" message was misleading.
+- **Purchase paging.** The purchases request uses `limit=1000` with
+  `MAX_PAGES = 50`, so a refresh reads at most 50,000 purchases and fails
+  loudly beyond that (#118).
+- **Q9.** The "Q9 row added by Yves" in `docs/adr/0003-sandbox-probe-results.md`
+  does not exist; the `MM.sleep` probe result was never recorded. `MM.sleep`
+  is wrapped in `pcall` in `src/http.lua`.
+- **Update check.** The optional update check (#116) runs after the data fetch
+  inside `pcall`; ADR-0003 Q8 means that `pcall` cannot catch a TLS failure
+  towards `api.github.com`, which is why the check is off by default.
+- **References.** `CLAUDE.md` was removed from the repository (#41); Zettle's
+  authorization guide documents the 7200-second lifetime and the absence of a
+  refresh token.

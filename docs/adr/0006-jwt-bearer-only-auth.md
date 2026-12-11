@@ -2,7 +2,8 @@
 
 ## Status
 
-ACCEPTED
+ACCEPTED. A few statements are outdated; see "Amendment 2026-12 (review
+#114)" at the end.
 
 ## Date
 
@@ -134,3 +135,24 @@ co-exist with the flow-1 record, distinguished by `client_id`.
 - Phase-2 Plan 02-05 — auth implementation.
 - ADR-0002 — token cache + `client_id` forward-compat field.
 - iZettle/api-documentation/authorization.md — both flows documented upstream.
+
+## Amendment 2026-12 (review #114)
+
+Checked against `src/webbanking_header.lua`, `src/entry.lua` and
+`src/auth.lua` on 2026-12-11. The decision stands (JWT-bearer assertion grant
+only); these statements no longer match.
+
+- **Credential fields.** The dialog has two fields, not one: `API-Key`
+  (secret) and the optional `Update-Check`, which opts in to the update check
+  and is off when empty (#116). `InitializeSession2` reads both. The auth path
+  itself is unchanged.
+- **`interactive`.** `InitializeSession2` does not use its `interactive`
+  argument.
+- **`client_id`.** It is recorded in the cache entry but never read by any
+  code (see the ADR-0002 amendment), so it is a reserved field, not an active
+  hook. It is derived from the API key's own JWT payload: `aud` if
+  UUID-shaped, else a UUID-shaped `client_id` claim (#116).
+- **README section.** The "Inbetriebnahme bei bestehendem v0.1.0 API-Key"
+  section of the README no longer exists; `docs/api-key.md` describes how to
+  create a key with both scopes.
+- **References.** `CLAUDE.md` was removed from the repository (#41).

@@ -2,7 +2,8 @@
 
 ## Status
 
-ACCEPTED
+ACCEPTED. A few statements are outdated; see "Amendment 2026-12 (review
+#114)" at the end.
 
 ## Date
 
@@ -182,3 +183,31 @@ than an aspirational firewall.
 - Phase-5 ADR-0005 §Invariants 1–6 — ERR-01..ERR-06 built on this pattern.
 - Phase-5 ADR-0005 Carve-out 3 — `MM.sleep` pcall internal-use precedent.
 - Phase-2 Plan 02-03 — `M_errors` / `M_i18n` design provenance.
+
+## Amendment 2026-12 (review #114)
+
+Checked against `src/entry.lua`, `src/errors.lua`, `src/i18n.lua` and `spec/`
+on 2026-12-11. The pattern stands; these statements no longer match.
+
+- **Implementation sketch.** When `M_auth.cached_token(orgUuid)` returns nil,
+  `RefreshAccount` returns `M_i18n.t("error.session_expired")` ("Sitzung
+  abgelaufen — bitte den Abruf erneut starten."), not
+  `error.network` with "—" (#118).
+- **Key names.** The `error.*` keys in `src/i18n.lua` are `invalid_grant`,
+  `network`, `rate_limit`, `session_expired`, `server_busy` and
+  `token_revoked`. `network_unavailable` and `unsupported_currency` do not
+  exist; a non-EUR purchase is skipped without an error.
+- **Classifier.** It is `M_errors.from_http_status(status, body)`; there is no
+  `M_errors.classify`.
+- **Specs.** `spec/refresh_spec.lua` does not exist. The exact strings are
+  asserted in `spec/entry_spec.lua`, `spec/auth_spec.lua`,
+  `spec/refresh_fail_whole_spec.lua`, `spec/refresh_window_spec.lua` and
+  `spec/refresh_idempotency_spec.lua`.
+- **`PasswordChanged`.** `src/` does not use this sentinel.
+- **Debug builds.** `DEBUG = true` is rejected by the build gate (SEC-04), so
+  `tools/build.lua` cannot produce a debug artifact; reproduce a defect with
+  the specs instead.
+- **`pcall` precedent.** The `MM.sleep` guard is described under "Sleep
+  mechanism" in ADR-0005, not in Carve-out 3 (which is the SSL anchor). One
+  further internal `pcall` exists: `RefreshAccount` wraps the optional update
+  check so that it cannot change the returned result.
