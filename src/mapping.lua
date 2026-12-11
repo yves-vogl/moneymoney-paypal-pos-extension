@@ -70,25 +70,51 @@ local function _is_leap(y)
   return (y % 4 == 0 and y % 100 ~= 0) or (y % 400 == 0)
 end
 
+-- _days_in_month(y, m) -> integer
+-- Real month length (leap-year aware). m must be in 1..12.
+local function _days_in_month(y, m)
+  if m == 2 then return _is_leap(y) and 29 or 28 end
+  if m == 4 or m == 6 or m == 9 or m == 11 then return 30 end
+  return 31
+end
+
 -- _parse_iso8601_utc(s) -> integer|nil
--- Parse ISO-8601 UTC timestamp string to POSIX seconds (TZ-independent).
--- Uses pure calendar arithmetic — no os.time(). This avoids the pitfall where
--- os.time() interprets component tables as LOCAL time on non-UTC machines.
--- Handles both "+0000" and "Z" suffixes, optional ".SSS" fractional seconds.
+-- Parse an ISO-8601 timestamp string to POSIX seconds in true UTC (TZ-independent).
+-- Uses pure calendar arithmetic — no os.time()/os.date(). This avoids the pitfall
+-- where os.time() interprets component tables as LOCAL time on non-UTC machines.
+-- Accepted zone suffixes: "Z", "+HH:MM", "+HHMM", "-HH:MM", "-HHMM" (incl. +00:00
+-- and +0000); the offset is applied so the result is UTC. An optional ".SSS"
+-- fraction before the suffix is ignored. Any other suffix (or none) is rejected.
+-- The day is validated against the real month length (leap years included).
 -- Returns nil for malformed or non-matching input.
 local function _parse_iso8601_utc(s)
   if type(s) ~= "string" then return nil end
-  local Y, M, D, H, Mi, S = s:match(
-    "^(%d%d%d%d)%-(%d%d)%-(%d%d)T(%d%d):(%d%d):(%d%d)%.?%d*[Z+]"
+  local Y, M, D, H, Mi, S, rest = s:match(
+    "^(%d%d%d%d)%-(%d%d)%-(%d%d)T(%d%d):(%d%d):(%d%d)(.*)$"
   )
   if not Y then return nil end
   Y, M, D, H, Mi, S = tonumber(Y), tonumber(M), tonumber(D),
                        tonumber(H), tonumber(Mi), tonumber(S)
   if not (Y and M and D and H and Mi and S) then return nil end
+  -- Strip optional fractional seconds (ignored).
+  rest = rest:gsub("^%.%d+", "", 1)
+  -- Zone suffix -> offset in seconds east of UTC.
+  local offset
+  if rest == "Z" then
+    offset = 0
+  else
+    local sign, oh, om = rest:match("^([+-])(%d%d):(%d%d)$")
+    if not sign then sign, oh, om = rest:match("^([+-])(%d%d)(%d%d)$") end
+    if not sign then return nil end
+    oh, om = tonumber(oh), tonumber(om)
+    if oh > 23 or om > 59 then return nil end
+    offset = (oh * 3600 + om * 60) * (sign == "-" and -1 or 1)
+  end
   -- S-02: guard against out-of-range month/day to prevent nil-arithmetic crash
   -- in _MONTH_DAYS[M] (index 0 and 13+ are nil in Lua, causing hard errors).
   if M < 1 or M > 12 then return nil end
-  if D < 1 or D > 31 then return nil end
+  if D < 1 or D > _days_in_month(Y, M) then return nil end
+  if H > 23 or Mi > 59 or S > 59 then return nil end
   -- Days from 1970-01-01 to the start of year Y (Gregorian calendar arithmetic)
   local y = Y
   local days = (y - 1970) * 365
@@ -101,8 +127,8 @@ local function _parse_iso8601_utc(s)
   if M > 2 and _is_leap(Y) then days = days + 1 end
   -- Add days in current month (D is 1-indexed, subtract 1)
   days = days + (D - 1)
-  -- Convert to POSIX seconds and add intra-day time
-  return days * 86400 + H * 3600 + Mi * 60 + S
+  -- Convert to POSIX seconds, add intra-day time, undo the zone offset (-> UTC)
+  return days * 86400 + H * 3600 + Mi * 60 + S - offset
 end
 
 -- _to_berlin_local_time(utc_posix) -> integer
@@ -118,6 +144,21 @@ local function _to_berlin_local_time(utc_posix)
     end
   end
   return utc_posix + offset
+end
+
+-- _booking_date(ts, caller) -> integer|nil
+-- Berlin-local bookingDate for a record timestamp. When the timestamp is
+-- missing or unparseable this returns nil and logs a WARN (MM-C-01): a
+-- fallback to os.time() would give the same record a new booking day on every
+-- refresh and MoneyMoney would import it again. The message carries only the
+-- caller name — no timestamp payload, no identifiers.
+local function _booking_date(ts, caller)
+  local utc = _parse_iso8601_utc(ts)
+  if not utc then
+    M_log.warn(caller .. ": skipping record with missing or unparseable timestamp")
+    return nil
+  end
+  return _to_berlin_local_time(utc)
 end
 
 -- _format_amount(minor_units) -> string
@@ -404,8 +445,8 @@ function M_mapping.purchase_to_transaction(p)
     return nil
   end
   -- bookingDate: parse UTC ISO-8601 timestamp and convert to Berlin local time
-  local utc = _parse_iso8601_utc(p.timestamp)
-  local booking_date = utc and _to_berlin_local_time(utc) or os.time()
+  local booking_date = _booking_date(p.timestamp, "M_mapping.purchase_to_transaction")
+  if not booking_date then return nil end
   -- Build transaction table (D-31: no valueDate key written)
   return {
     name           = _format_label(p.payments),
@@ -420,7 +461,9 @@ end
 
 -- M_mapping.refund_to_transaction(p, opts) -> table|nil
 -- Map a Zettle refund purchase (refund == true) to a MoneyMoney transaction.
--- Zettle delivers negative amount on refund records (D-32) — do NOT negate.
+-- Zettle delivers negative amount on refund records (D-32); the sign is still
+-- forced negative (-math.abs) so a positive API amount can never book as income
+-- (MM-C-16).
 -- transactionCode = "zettle:refund:" .. p.purchaseUUID1 (refund's own UUID, D-38).
 -- name appends " Rückerstattung" suffix.
 --
@@ -444,15 +487,15 @@ function M_mapping.refund_to_transaction(p, opts)
     M_log.warn("M_mapping.refund_to_transaction: skipping refund with missing purchaseUUID1")
     return nil
   end
-  local utc = _parse_iso8601_utc(p.timestamp)
-  local booking_date = utc and _to_berlin_local_time(utc) or os.time()
+  local booking_date = _booking_date(p.timestamp, "M_mapping.refund_to_transaction")
+  if not booking_date then return nil end
   -- Name: label + " Rückerstattung" suffix
   local label = _format_label(p.payments)
   -- U+00FC ü = \xc3\xbc (UTF-8); prefix "R" + ü + "ckerstattung" = "Rückerstattung"
   local name = label .. " R\xc3\xbcckerstattung"
   return {
     name           = name,
-    amount         = (p.amount or 0) / 100,
+    amount         = -math.abs(p.amount or 0) / 100,
     currency       = "EUR",
     bookingDate    = booking_date,
     purpose        = _format_purpose(p, {
@@ -490,8 +533,8 @@ function M_mapping.fee_to_transaction(fee_record, originating_purchase)
     return nil
   end
   local iso = fee_record.timestamp_iso or fee_record.timestamp
-  local utc = _parse_iso8601_utc(iso)
-  local booking_date = utc and _to_berlin_local_time(utc) or os.time()
+  local booking_date = _booking_date(iso, "M_mapping.fee_to_transaction")
+  if not booking_date then return nil end
   local amount_minor = fee_record.amount or 0
   local receipt_no
   if type(originating_purchase) == "table" and originating_purchase.purchaseNumber ~= nil then
@@ -557,8 +600,8 @@ function M_mapping.payout_to_transaction(payout_record)
     return nil
   end
   local iso = payout_record.timestamp_iso or payout_record.timestamp
-  local utc = _parse_iso8601_utc(iso)
-  local booking_date = utc and _to_berlin_local_time(utc) or os.time()
+  local booking_date = _booking_date(iso, "M_mapping.payout_to_transaction")
+  if not booking_date then return nil end
   local amount_minor = payout_record.amount or 0
   local date_de = os.date("!%d.%m.%Y", booking_date)
   local purpose = "Auszahlung an Bankkonto am " .. date_de
