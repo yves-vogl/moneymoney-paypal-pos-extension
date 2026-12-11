@@ -13,8 +13,9 @@
 # Behaviour:
 #   - Composes a branch-protection payload pinning:
 #       * pull-request required (0 reviewers — solo-maintainer repo)
-#       * three required CI check contexts (must match ci.yml + commit-lint.yml
-#         job `name:` declarations byte-identically — see ARRAY below)
+#       * four required CI check contexts (must match the ci.yml, commit-lint.yml
+#         and sast.yml job `name:` declarations byte-identically — see the
+#         CHECKS array below)
 #       * enforce_admins: true (Yves cannot bypass either — matches the
 #         "never commit to main" memory)
 #       * required_linear_history: true (no merge commits)
@@ -46,13 +47,18 @@ BRANCH="main"
 #   - ci.yml :: test job             -> "Lint + tests + reproducible build"
 #   - ci.yml :: secret-scan job      -> "gitleaks secret scan"
 #   - commit-lint.yml :: lint job    -> "Commit-message lint"
+#   - sast.yml :: semgrep job        -> "Semgrep SAST"
+# Every entry must come from a workflow that triggers on `pull_request`: a
+# context that is only produced on push/schedule never reports on a PR, and
+# with enforce_admins nothing could merge. (scorecard.yml has no
+# pull_request trigger, so "Scorecard analysis" is deliberately NOT listed.)
+# spec/setup_branch_protection_checks_spec.lua enforces both properties.
 # Adding a new required check?  Update this array AND the job `name:` in lockstep.
 declare -a CHECKS=(
   "Lint + tests + reproducible build"
   "gitleaks secret scan"
   "Commit-message lint"
-  "Scorecard analysis"      # added by 06.1-04 — matches scorecard.yml line 22 job name byte-exact
-  "Semgrep SAST"             # added by 06.1-04 — matches sast.yml job name byte-exact (Plan 06.1-03)
+  "Semgrep SAST"
 )
 
 if ! command -v jq >/dev/null 2>&1; then
@@ -116,8 +122,7 @@ Branch protection NOT applied automatically.  Configure manually:
             - Add: "Lint + tests + reproducible build"
             - Add: "gitleaks secret scan"
             - Add: "Commit-message lint"
-            - Add: "Scorecard analysis"      # NEW 06.1-04
-            - Add: "Semgrep SAST"             # NEW 06.1-04
+            - Add: "Semgrep SAST"
        [x] Require signed commits
        [x] Require linear history
        [x] Require conversation resolution before merging
@@ -181,7 +186,7 @@ if [ "${ENFORCE_ADMINS}" != "true" ]; then
   exit 1
 fi
 
-# Field 2: all three required contexts must be present (set-equal — order
+# Field 2: all required contexts must be present (set-equal — order
 # does not matter; extras are tolerated).
 for ctx in "${CHECKS[@]}"; do
   if ! echo "${PROTECTION_JSON}" | jq -e \

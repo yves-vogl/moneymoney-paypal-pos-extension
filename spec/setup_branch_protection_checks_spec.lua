@@ -8,25 +8,29 @@
 -- with GitHub by NAME. The strings MUST match the `name:` field of the
 -- corresponding workflow job byte-identically — if a job is renamed in
 -- .github/workflows/*.yml without an in-lockstep update to the CHECKS array
--- (lines 50-56 of the script), branch protection will refuse to merge any
+-- (the CHECKS array in the script), branch protection will refuse to merge any
 -- PR until the missing context arrives (which it never will). Failure mode:
 -- silent — `gh api … /protection` does not validate that the contexts
 -- actually correspond to jobs.
 --
 -- This spec walks both sides:
 --   1. Extract CHECKS=("…" "…" …) from tools/setup-branch-protection.sh
---   2. Grep `^[[:space:]]*name: …` from every .github/workflows/*.yml
---   3. For each CHECKS entry, assert the string appears somewhere in the
---      union of workflow `name:` declarations. (Set-membership, not
---      set-equality — workflows may declare jobs we do NOT enforce as
---      required status checks.)
---
+--   2. Parse every .github/workflows/*.yml for its job-level `name:`
+--      declarations and its `on:` trigger list.
+--   3. For each CHECKS entry, assert (a) a workflow JOB with exactly that
+--      `name:` exists and (b) that workflow has a `pull_request` trigger.
+--      (b) matters because a required context that is only produced on
+--      push/schedule never reports on a PR: with enforce_admins on, nothing
+--      could be merged (MM-CI-02: "Scorecard analysis" was exactly that).
+--      Set-membership, not set-equality — workflows may declare jobs we do
+--      NOT enforce as required status checks.
+
 -- Implementation note: parses with shell + Lua patterns rather than a
 -- YAML parser so the spec stays portable (no yaml-lua rock dependency).
 
 -- ---------------------------------------------------------------------------
 -- Extract CHECKS array entries from the shell script.
--- Format being parsed (lines 50-56 of tools/setup-branch-protection.sh):
+-- Format being parsed (the CHECKS array in tools/setup-branch-protection.sh):
 --   declare -a CHECKS=(
 --     "Lint + tests + reproducible build"
 --     "gitleaks secret scan"
@@ -49,79 +53,106 @@ local function parse_checks_array(path)
   return out
 end
 
--- Extract every `name: …` declaration from a single workflow file.
--- Tolerates both quoted and unquoted YAML strings; ignores comments.
--- The Conventional-Commits gate (commit-lint.yml) declares BOTH
--- workflow-level `name:` and job-level `name:`; we want both because
--- GitHub uses the job-level name as the status-context string.
-local function extract_workflow_names(path)
+-- Parse one workflow file into:
+--   job_names : set of job-level `name:` values (indent 4 under `jobs:`)
+--   triggers  : set of event names under the top-level `on:` key
+-- Tolerates quoted/unquoted names and trailing comments; also accepts the
+-- inline forms `on: pull_request` and `on: [push, pull_request]`.
+local function strip_quotes(v)
+  v = v:gsub("^%s+", ""):gsub("%s+$", "")
+  v = v:gsub('^"(.-)"$', "%1"):gsub("^'(.-)'$", "%1")
+  return v
+end
+
+local function parse_workflow(path)
   local f = assert(io.open(path, "rb"),
     "P6-R-14: cannot open " .. path)
   local content = f:read("*a")
   f:close()
-  local names = {}
+  local job_names, triggers = {}, {}
+  local section = nil
   for line in content:gmatch("[^\n]+") do
-    -- Strip a trailing comment so `name: foo # bar` parses cleanly.
     local nocomment = line:gsub("%s+#.*$", "")
-    local n = nocomment:match("^%s*name:%s*(.+)%s*$")
-    if n then
-      -- Strip surrounding quotes if present.
-      n = n:gsub('^"(.-)"$', "%1"):gsub("^'(.-)'$", "%1")
-      -- Trim.
-      n = n:gsub("^%s+", ""):gsub("%s+$", "")
-      names[#names + 1] = n
-    end
-  end
-  return names
-end
-
--- Union all `name:` declarations across every workflow file.
-local function collect_all_workflow_names()
-  local handle = assert(io.popen("ls .github/workflows/*.yml 2>/dev/null"),
-    "P6-R-14: ls .github/workflows failed")
-  local all = {}
-  local set = {}
-  for path in handle:lines() do
-    for _, n in ipairs(extract_workflow_names(path)) do
-      if not set[n] then
-        set[n] = path
-        all[#all + 1] = n
+    if not line:match("^%s*#") then
+      local top = nocomment:match("^([%w_%-]+):")
+      if top then
+        section = top
+        local inline = nocomment:match("^on:%s*(.+)$")
+        if inline then
+          for ev in inline:gmatch("[%w_]+") do triggers[ev] = true end
+        end
+      elseif section == "on" then
+        local ev = nocomment:match("^  ([%w_]+):")
+        if ev then triggers[ev] = true end
+      elseif section == "jobs" then
+        local n = nocomment:match("^    name:%s*(.+)$")
+        if n then job_names[strip_quotes(n)] = true end
       end
     end
   end
+  return job_names, triggers
+end
+
+-- name -> { path = ..., triggers = {...} } for every workflow job.
+local function collect_all_jobs()
+  local handle = assert(io.popen("ls .github/workflows/*.yml 2>/dev/null"),
+    "P6-R-14: ls .github/workflows failed")
+  local jobs = {}
+  for path in handle:lines() do
+    local names, triggers = parse_workflow(path)
+    for n in pairs(names) do
+      jobs[n] = { path = path, triggers = triggers }
+    end
+  end
   handle:close()
-  return all, set
+  return jobs
 end
 
 -- ---------------------------------------------------------------------------
 describe("P6-R-14: setup-branch-protection CHECKS array matches workflow job names", function()
 
-  it("every CHECKS entry corresponds to a declared workflow `name:`", function()
+  it("every CHECKS entry corresponds to a declared workflow job `name:`", function()
     local checks = parse_checks_array("tools/setup-branch-protection.sh")
     assert.is_true(#checks >= 1,
       "expected at least one CHECKS entry; parsing may have failed")
 
-    local _, workflow_name_set = collect_all_workflow_names()
-    assert.is_true(next(workflow_name_set) ~= nil,
-      "expected at least one workflow `name:` declaration; parsing may have failed")
+    local jobs = collect_all_jobs()
+    assert.is_true(next(jobs) ~= nil,
+      "expected at least one workflow job `name:` declaration; parsing may have failed")
 
     for _, ctx in ipairs(checks) do
-      assert.is_truthy(workflow_name_set[ctx],
-        "P6-R-14: CHECKS entry '" .. ctx .. "' does NOT match any workflow `name:` declaration. " ..
+      assert.is_truthy(jobs[ctx],
+        "P6-R-14: CHECKS entry '" .. ctx .. "' does NOT match any workflow job `name:` declaration. " ..
         "Either rename a job in .github/workflows/*.yml to match, or remove the entry from " ..
         "tools/setup-branch-protection.sh's CHECKS array.")
     end
   end)
 
-  it("at least 5 CHECKS entries are registered (post-Phase-6.1 baseline)", function()
-    -- Defensive floor: Phase 6.1 expanded CHECKS to 5 entries. A future
-    -- accidental truncation (e.g. an editor mishap or partial rebase) that
-    -- shrinks the array would silently weaken branch protection. The floor
-    -- catches it.
+  it("every CHECKS entry is produced by a workflow with a pull_request trigger", function()
     local checks = parse_checks_array("tools/setup-branch-protection.sh")
-    assert.is_true(#checks >= 5,
+    local jobs = collect_all_jobs()
+
+    for _, ctx in ipairs(checks) do
+      local job = jobs[ctx]
+      assert.is_truthy(job,
+        "MM-CI-02: no workflow job is named '" .. ctx .. "'")
+      assert.is_true(job.triggers.pull_request == true,
+        "MM-CI-02: required check '" .. ctx .. "' is declared in " .. job.path ..
+        " but that workflow has no `pull_request` trigger, so the check never reports " ..
+        "on a PR and, with enforce_admins on, nothing could merge. Remove the entry " ..
+        "from CHECKS or add a pull_request trigger.")
+    end
+  end)
+
+  it("at least 4 CHECKS entries are registered (live required-check baseline)", function()
+    -- Defensive floor: the live protection requires four contexts (CI test,
+    -- gitleaks, commit-lint, Semgrep). A future accidental truncation (e.g.
+    -- an editor mishap or partial rebase) that shrinks the array would
+    -- silently weaken branch protection. The floor catches it.
+    local checks = parse_checks_array("tools/setup-branch-protection.sh")
+    assert.is_true(#checks >= 4,
       "P6-R-14: CHECKS array has " .. tostring(#checks) ..
-      " entries; expected >= 5 since Phase 6.1 (CI test, gitleaks, commit-lint, Scorecard, Semgrep).")
+      " entries; expected >= 4 (CI test, gitleaks, commit-lint, Semgrep).")
   end)
 
 end)
