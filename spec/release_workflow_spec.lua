@@ -139,4 +139,16 @@ describe("release workflow integrity gates (MM-CI-01, MM-CI-05)", function()
     assert.is_truthy(release, "release step missing")
     assert.is_true(attest < release, "attest must precede the release step")
   end)
+
+  it("(f) release notes join subject and body with a real newline", function()
+    -- git for-each-ref (`git tag -l --format`) has no `%n`; it needs `%0a`.
+    -- With `%n` the v1.0.1 and v1.0.2 notes started with a literal
+    -- "Release vX.Y.Z%n%n" line.
+    local job = wf.jobs["build-test-coverage-repro"]
+    local fmt = job:match("git tag %-l %-%-format='([^']*)'")
+    assert.is_string(fmt, "release-notes extraction not found")
+    assert.is_nil(fmt:find("%n", 1, true), "for-each-ref does not expand %n: " .. fmt)
+    assert.is_truthy(fmt:find("%(contents:subject)%0a%0a%(contents:body)", 1, true),
+      "subject and body must be separated by %0a%0a: " .. fmt)
+  end)
 end)
