@@ -1,0 +1,25 @@
+# uv overrides for the Semgrep SAST toolchain (requirements/sast.in).
+#
+# semgrep 1.189.0 (the latest release) declares `mcp==1.29.0` and
+# `wcmatch~=8.3`. Both versions carry open advisories (Dependabot alerts on
+# this repository), and no semgrep release with patched pins exists yet, so
+# the resolver is forced onto the first patched release of each:
+#
+#   mcp      < 1.30.0  GHSA-qx49-fqc8-xw99, GHSA-w4fh-qvv9-3v23,
+#                      GHSA-5h93-6whr-6q8j, GHSA-rwrf-2pqf-9j8j,
+#                      GHSA-84m7-p3x7-pcfv
+#   wcmatch  < 11.2    GHSA-53pm-wgxf-c6qf
+#
+# The upper bounds stop the resolver from jumping a further major line
+# (mcp 2.x, wcmatch 12.x) that semgrep was never tested against.
+#
+# This file deliberately does NOT end in .txt or .in: Dependabot's Python
+# file fetcher only picks up requirements files by those suffixes, and it
+# must not treat these lines as top-level requirements.
+#
+# Delete a line as soon as semgrep itself requires a patched version, then
+# regenerate the lockfile (command in requirements/sast.in). The "Verify
+# lockfile honours overrides" step in .github/workflows/sast.yml fails when
+# the lockfile and this file disagree.
+mcp>=1.30.0,<2
+wcmatch>=11.2,<12

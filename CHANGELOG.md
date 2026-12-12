@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Sicherheit
+
+- **Verwundbare Semgrep-Abhängigkeiten angehoben
+  ([#114](https://github.com/yves-vogl/moneymoney-paypal-pos-extension/issues/114)).**
+  Betrifft nur CI. Semgrep 1.189.0 hält `mcp` und `wcmatch` auf verwundbaren
+  Versionen; `requirements/sast.overrides` erzwingt `mcp` 1.30.0 und `wcmatch`
+  11.2, ein CI-Schritt prüft, dass das Lockfile die Overrides einhält.
+
 ## [1.0.2] - 2026-12-11
 
 ### Sicherheit

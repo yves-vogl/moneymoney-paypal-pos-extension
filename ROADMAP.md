@@ -20,7 +20,7 @@ this file states the standing commitments and the known larger items.
   releases for critical issues.
 - **Dependency hygiene**: weekly Dependabot for GitHub Actions and the
   Python CI toolchain (Semgrep, MkDocs; lockfiles regenerated via
-  `pip-compile`); the Lua toolchain is frozen in `luarocks.lock` and checked
+  `uv pip compile` for Semgrep and `pip-compile` for MkDocs); the Lua toolchain is frozen in `luarocks.lock` and checked
   weekly by `lua-toolchain-audit.yml`.
 - **Supply-chain posture**: keep the Scorecard-measurable controls from
   `SECURITY.md` (pinned actions, blocking SAST, signed releases,
