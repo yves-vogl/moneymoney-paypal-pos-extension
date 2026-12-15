@@ -1,7 +1,16 @@
 -- .luacheckrc
 std = "lua54+busted"
-files["spec/**"] = { std = "lua54+busted" }
+-- Warning 212 ("unused argument") is NOT ignored globally (MM-C-19). It is
+-- suppressed only where the signature is dictated from outside:
+--   * spec/**: mock/stub signatures that must mirror the real MoneyMoney API
+--     (Connection:request, JSON methods, ...) and busted/luassert callbacks.
+--   * tools/probe.lua: MoneyMoney sandbox-probe callbacks with fixed positional
+--     signatures.
+--   * src/entry.lua: the frozen MoneyMoney callback surface carries a scoped
+--     inline `-- luacheck: ignore 431 212` on each signature line.
+files["spec/**"] = { std = "lua54+busted", ignore = { "212" } }
 files["tools/**"] = { std = "lua54" }
+files["tools/probe.lua"] = { std = "lua54", ignore = { "212" } }
 
 -- H8 sandbox gate (ADR-0003, issue #111): src/** runs inside the MoneyMoney
 -- sandbox and may only touch what it actually uses. luacheck parses the real
@@ -74,7 +83,6 @@ globals[#globals+1] = "__VERSION__"
 -- pre-substitution-Lua-invalid story as __VERSION__.
 globals[#globals+1] = "__VERSION_TAG__"
 
-ignore = { "212" }  -- 212: variable set but not accessed (acceptable for stubs)
 
 -- Exclude project-local LuaRocks tree (third-party code) and build output
 exclude_files = { ".luarocks/", "lua_modules/", "dist/" }

@@ -11,7 +11,7 @@ function SupportsBank(protocol, bankCode)
   return protocol == ProtocolWebBanking and bankCode == "PayPal POS"
 end
 
-function InitializeSession2(protocol, bankCode, step, credentials, interactive) -- luacheck: ignore 431
+function InitializeSession2(protocol, bankCode, step, credentials, interactive) -- luacheck: ignore 431 212
   -- First call with no credentials: declare the credential we want MoneyMoney
   -- to ask for. MM uses this to render an API-Key prompt; if MM does not honour
   -- the object it falls back to the default Username+Password UI, and the
@@ -106,7 +106,7 @@ function InitializeSession2(protocol, bankCode, step, credentials, interactive) 
   return nil
 end
 
-function ListAccounts(knownAccounts) -- luacheck: ignore 431
+function ListAccounts(knownAccounts) -- luacheck: ignore 431 212
   local accounts = {}
 
   for orgUuid, entry in pairs(LocalStorage.zettle or {}) do
@@ -390,8 +390,9 @@ function RefreshAccount(account, since) -- luacheck: ignore 431
   -- KNOWN LIMITATION (BL-03, ADR-0004 "Cross-refresh fee re-classification"):
   -- the per-refresh decision means refresh N can aggregate (any-unlinked) and
   -- refresh N+1 can emit per-sale (all-linked) for the SAME date, producing
-  -- a double-booked day in MoneyMoney. The README "Bekannte Grenzen" section
-  -- documents the manual-cleanup path. Gated by spec/refresh_idempotency_spec
+  -- a double-booked day in MoneyMoney. ADR-0004 (docs/adr/0004-*.md,
+  -- Consequences) documents the manual-cleanup path; the user-facing FAQ
+  -- (docs/faq.md) covers known limits. Gated by spec/refresh_idempotency_spec
   -- D-58 case 4a (within-refresh stability) and case 4b (cross-refresh
   -- divergence enumeration). If a future phase adopts Option A (LocalStorage-
   -- persistent aggregated-date set), amend D-59 and revisit those two specs.
@@ -437,7 +438,7 @@ function RefreshAccount(account, since) -- luacheck: ignore 431
   -- WR-03 (REVIEW): emit a WARN when the fallback fires so the silent
   -- divergence between the freshly-fetched pendingBalance and the stale
   -- snapshot balance is at least observable in MoneyMoney's status log.
-  -- ADR-0004 covers the contract; the README "Bekannte Grenzen" section
+  -- ADR-0004 covers the contract; the user-facing FAQ (docs/faq.md)
   -- does not need to mention this case because users who have not configured
   -- a non-EUR liquid account will never trip it.
   local final_balance = account_state and account_state.balance
