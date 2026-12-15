@@ -413,13 +413,13 @@ describe("M_auth", function()
 
       -- ERR-04 contract: returns a STRING (not a table), containing the German
       -- token_revoked text. The exact i18n value lives in Plan 05-02; we assert
-      -- on the unambiguous prefix "Anmeldung verloren" so future locale changes
+      -- on the unambiguous prefix "Zugriff widerrufen" so future locale changes
       -- to the tail (e.g. punctuation) don't break the test.
       assert.is_string(result,
         "RefreshAccount must return a STRING on ERR-04, got: " .. type(result))
-      assert.is_not_nil(result:find("Anmeldung verloren", 1, true),
+      assert.is_not_nil(result:find("Zugriff widerrufen", 1, true),
         "ERR-04: result must contain the German token_revoked prefix "
-        .. "'Anmeldung verloren', got: " .. tostring(result))
+        .. "'Zugriff widerrufen', got: " .. tostring(result))
       -- Exact i18n value match (locked at Plan 05-02 i18n).
       assert.equals(M_i18n.t("error.token_revoked"), result,
         "ERR-04: result must equal the M_i18n.t('error.token_revoked') value verbatim "

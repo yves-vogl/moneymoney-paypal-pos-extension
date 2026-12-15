@@ -6,14 +6,6 @@ local STRINGS = {
   de = {
     ["account.name"]              = "PayPal POS — %s",
     ["transaction.name.sale"]     = "Kartenzahlung",
-    ["transaction.name.refund"]   = "Rückerstattung",
-    ["transaction.name.fee"]      = "Gebühr",
-    ["transaction.name.payout"]   = "Auszahlung",
-    ["purpose.gross"]             = "Brutto %.2f EUR",
-    ["purpose.vat_line"]          = "USt %d%%: %.2f EUR",
-    ["purpose.tip"]               = "Trinkgeld: %.2f EUR",
-    ["purpose.uuid"]              = "UUID %s",
-    ["purpose.refund_of"]         = "Erstattung zu Beleg %s",
     ["account.purpose.gross"]         = "Brutto: %s €",
     ["account.purpose.vat"]           = "MwSt: %s €",
     ["account.purpose.tip"]           = "Trinkgeld: %s €",
@@ -37,7 +29,8 @@ local STRINGS = {
     ["account.purpose.payment_method.ecommerce"]      = "Online",
     ["account.purpose.payment_method.manual"]         = "Manuell",
     ["account.purpose.payment_method.unknown"]        = "unbekannt",
-    ["error.invalid_grant"]       = "Anmeldung fehlgeschlagen: API-Key wurde abgelehnt.",
+    ["error.invalid_grant"]       =
+      "Anmeldung fehlgeschlagen: API-Key wurde abgelehnt \xe2\x80\x94 bitte in MoneyMoney pr\xc3\xbcfen.",
     ["error.network"]             = "Netzwerkfehler: %s",
     ["error.rate_limit"]          = "Anfragelimit erreicht — bitte später erneut versuchen.",
     ["error.session_expired"]     =
@@ -46,28 +39,21 @@ local STRINGS = {
     ["error.server_busy"]         =
       "PayPal-POS-Server zurzeit nicht erreichbar \xe2\x80\x94 bitte sp\xc3\xa4ter erneut versuchen.",
     ["error.token_revoked"]       =
-      "Anmeldung verloren \xe2\x80\x94 bitte API-Key in MoneyMoney neu eintragen.",
+      "Zugriff widerrufen \xe2\x80\x94 bitte den API-Key in MoneyMoney neu eintragen.",
     ["credential.api_key.label"]  = "API-Key",
     -- Phase 7: optional update-check + opt-out credential field
     ["credential.update_check.label"]       = "Update-Check",
     ["credential.update_check.description"] =
       "Auf neue Releases pr\xc3\xbcfen (1x t\xc3\xa4glich, api.github.com). "
       .. "Leer = aus. \"ein\"/\"ja\" = aktiv.",
-    ["update.available"]          = "Update verf\xc3\xbcgbar: %s (aktuelle Version: %s) \xe2\x80\x94 %s",
-    ["update.available_nolink"]   = "Update verf\xc3\xbcgbar: %s (aktuelle Version: %s)",
-    ["update.up_to_date"]         = "Extension ist aktuell (Version %s)",
+    ["update.available"]          = "Update verf\xc3\xbcgbar: %s (installiert: %s) \xe2\x80\x94 %s",
+    ["update.available_nolink"]   =
+      "Update verf\xc3\xbcgbar: %s (installiert: %s) \xe2\x80\x94 siehe GitHub-Releases der Extension.",
+    ["update.up_to_date"]         = "Die Extension ist aktuell (Version %s)",
   },
   en = {
     ["account.name"]              = "PayPal POS — %s",
     ["transaction.name.sale"]     = "Card payment",
-    ["transaction.name.refund"]   = "Refund",
-    ["transaction.name.fee"]      = "Fee",
-    ["transaction.name.payout"]   = "Payout",
-    ["purpose.gross"]             = "Gross %.2f EUR",
-    ["purpose.vat_line"]          = "VAT %d%%: %.2f EUR",
-    ["purpose.tip"]               = "Tip: %.2f EUR",
-    ["purpose.uuid"]              = "UUID %s",
-    ["purpose.refund_of"]         = "Refund of receipt %s",
     ["account.purpose.gross"]         = "Gross: %s €",
     ["account.purpose.vat"]           = "VAT: %s €",
     ["account.purpose.tip"]           = "Tip: %s €",
@@ -90,23 +76,24 @@ local STRINGS = {
     ["account.purpose.payment_method.ecommerce"]      = "Online",
     ["account.purpose.payment_method.manual"]         = "Manual",
     ["account.purpose.payment_method.unknown"]        = "unknown",
-    ["error.invalid_grant"]       = "Login failed: API key was rejected.",
+    ["error.invalid_grant"]       = "Login failed: API key was rejected \xe2\x80\x94 please check it in MoneyMoney.",
     ["error.network"]             = "Network error: %s",
-    ["error.rate_limit"]          = "Rate limit reached — please retry later.",
+    ["error.rate_limit"]          = "Rate limit reached — please try again later.",
     ["error.session_expired"]     =
       "Session expired \xe2\x80\x94 please run the refresh again.",
     -- Plan 05-02: Phase-5 resilience error strings (English fallback parity, I18N-02)
     ["error.server_busy"]         =
-      "PayPal POS server unavailable \xe2\x80\x94 please retry later.",
+      "PayPal POS server unavailable \xe2\x80\x94 please try again later.",
     ["error.token_revoked"]       =
-      "Session lost \xe2\x80\x94 please re-enter the API key in MoneyMoney.",
+      "Access revoked \xe2\x80\x94 please re-enter the API key in MoneyMoney.",
     ["credential.api_key.label"]  = "API key",
     -- Phase 7: optional update-check + opt-out credential field
     ["credential.update_check.label"]       = "Update check",
     ["credential.update_check.description"] =
       "Check for new releases (once per day, api.github.com). Empty = off. \"on\"/\"yes\" = enabled.",
-    ["update.available"]          = "Update available: %s (current: %s) \xe2\x80\x94 %s",
-    ["update.available_nolink"]   = "Update available: %s (current: %s)",
+    ["update.available"]          = "Update available: %s (installed: %s) \xe2\x80\x94 %s",
+    ["update.available_nolink"]   =
+      "Update available: %s (installed: %s) \xe2\x80\x94 see the extension's GitHub releases.",
     ["update.up_to_date"]         = "Extension is up to date (version %s)",
   },
 }

@@ -118,7 +118,7 @@ describe("M_finance.fetch_account_state", function()
     -- 401-direct-check (justified exception to D-43) intercepts before
     -- M_errors.from_http_status would route to LoginFailed (D-24 case 3) and
     -- returns the German error.token_revoked surface so MoneyMoney shows the
-    -- "Anmeldung verloren" prompt for the user to re-enter the API key.
+    -- "Zugriff widerrufen" prompt for the user to re-enter the API key.
     -- This test REPLACES the Phase-4 LoginFailed contract per the Phase-5
     -- ERR-04 collapse documented in 05-RESEARCH §Pattern-2.
     local liquid_raw, _ = Fixtures.load("finance/finance_balance_liquid")
