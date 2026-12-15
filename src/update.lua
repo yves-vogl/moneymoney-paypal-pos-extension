@@ -7,13 +7,15 @@
 -- M_update.OPT_IN by InitializeSession2). RefreshAccount runs it AFTER the
 -- data fetch, inside pcall, so a GitHub outage never affects the refresh.
 --
--- When enabled, on the first RefreshAccount per UTC-day, perform ONE HTTPS GET against
--- `api.github.com/repos/<repo>/releases/latest`, compare the latest tag_name
+-- When enabled, on the first RefreshAccount after the 24 h cache has expired
+-- (rolling TTL measured from the last check, not a UTC-day boundary), perform
+-- ONE HTTPS GET against `api.github.com/repos/<repo>/releases/latest`, compare the latest tag_name
 -- against this build's __VERSION_TAG__ literal, and surface a German status
 -- line via MM.printStatus when a newer stable release is available.
 --
 -- Contract:
---   * At most ONE api.github.com request per 24h, cached via LocalStorage.
+--   * At most ONE api.github.com request per rolling 24 h window (CACHE_TTL),
+--     cached via LocalStorage.
 --   * Pre-release tags (rc/beta/alpha/dev) are NEVER suggested as updates.
 --   * Network failure is SILENT — never breaks a Refresh, never logs the
 --     bearer token (uses no Bearer header here at all; it is an
