@@ -3,7 +3,8 @@
 ## Status
 
 ACCEPTED. Parts of the Decision no longer describe the code; see
-"Amendment 2026-12 (review #114)" at the end.
+"Amendment 2026-12 (review #114)" and "Amendment 2026-12 (cache lifecycle)"
+at the end.
 
 ## Date
 
@@ -177,3 +178,48 @@ following describes what the code does.
 - **References.** `CLAUDE.md` was removed from the repository (#41). The
   7200-second lifetime and the absence of a refresh token for this grant are
   documented in Zettle's authorization guide (checked 2026-12-11).
+
+## Amendment 2026-12 (cache lifecycle)
+
+Dated 2026-12-15, follow-up to review #114. It supersedes two statements of
+the amendment above: "nothing discards the cache on a mismatch" and "the
+cache is neither invalidated nor retried". Everything else there stands.
+
+MoneyMoney keeps `LocalStorage` per bank access ("Der Speicher ist je
+Bankzugang getrennt", WebBanking API reference, checked 2026-12-15), and a
+bank access holds one API key, hence one merchant. The cache now follows
+that credential.
+
+- **Login for another merchant.** `M_auth.persist_session` removes the nested
+  and the flat entry of every other merchant before it writes the entry of
+  the merchant the current API key belongs to. Before this change, replacing
+  the API key with the key of another merchant left the previous merchant's
+  entry in place. `RefreshAccount` for the existing account then used that
+  bearer, minted from the replaced key, until it expired (up to two hours),
+  and `ListAccounts` kept listing the previous merchant.
+- **Login rejected.** When `/token` or `/users/self` answers with a status
+  that `M_errors` maps to `LoginFailed` (400, 401, 403),
+  `M_auth.invalidate_all` removes every cached entry. Network failures, 429
+  and 5xx say nothing about the credential and leave the cache alone.
+- **401 from a resource endpoint.** `RefreshAccount` calls
+  `M_auth.invalidate(orgUuid)` when a fetch returns `error.token_revoked`.
+  There is still no re-mint and no retry (ADR-0005, Invariant 4).
+- **What invalidation removes.** The whole entry of the merchant, nested and
+  flat, including `publicName`. No partial entries are written, so the schema
+  is unchanged. The next successful `InitializeSession2` writes a complete
+  entry again; `ListAccounts` runs only after it (WebBanking API reference,
+  "Bankzugang einrichten").
+- **Unchanged.** `InitializeSession2` mints on every call and never reads the
+  cache, so the cache saves no token request; it only carries the bearer from
+  `InitializeSession2` to `RefreshAccount`. `EndSession` leaves the entry in
+  place: after a successful refresh the bearer stays in `LocalStorage` until
+  the next login replaces it or it expires.
+- **Not handled.** The WebBanking API has no callback for a deleted account
+  or bank access, so the extension cannot remove the entry at that moment.
+  `os.time()` moving backwards makes an entry look fresh for longer than it
+  is; Zettle then answers 401 and the entry is removed as described above.
+  In both cases the limit is the bearer's own lifetime at Zettle.
+- **Unverified.** Removing leftover flat entries relies on
+  `pairs(LocalStorage)` returning the stored keys. The API reference describes
+  `LocalStorage` as a Lua table; the behaviour was not observed in MoneyMoney
+  itself. Leftovers that also exist in the nested table are found either way.

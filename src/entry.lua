@@ -7,6 +7,18 @@
 -- Visible at the entry boundary per RESEARCH Pitfall 5 (not buried inside M_purchases.fetch).
 local NINETY_DAYS = 90 * 86400
 
+-- ADR-0002 amendment 2026-12: a resource endpoint answered 401 for the cached
+-- bearer, which the fetch layers report as error.token_revoked (ADR-0005
+-- Invariant 4). RefreshAccount routes its fetch errors through this helper so
+-- that the rejected bearer is forgotten; every other error passes unchanged.
+-- No re-mint and no retry: the next InitializeSession2 stores a fresh bearer.
+local function _forget_rejected_bearer(orgUuid, err)
+  if err == M_i18n.t("error.token_revoked") then
+    M_auth.invalidate(orgUuid)
+  end
+  return err
+end
+
 function SupportsBank(protocol, bankCode)
   return protocol == ProtocolWebBanking and bankCode == "PayPal POS"
 end
@@ -193,7 +205,7 @@ function RefreshAccount(account, since) -- luacheck: ignore 431
   -- ERR-06 fail-whole-refresh: if fetch_err is non-nil, return it immediately.
   -- Partial transactions are NEVER returned alongside an error (T-03-W4-03).
   local purchases, fetch_err = M_purchases.fetch_all(effective_since, bearer)
-  if fetch_err then return fetch_err end
+  if fetch_err then return _forget_rejected_bearer(orgUuid, fetch_err) end
 
   -- -------------------------------------------------------------------------
   -- Plan 04-03 — Phase-4 wiring (RESEARCH §2.1, §3.1, §4.2, §4.3).
@@ -258,11 +270,11 @@ function RefreshAccount(account, since) -- luacheck: ignore 431
   -- Two sequential GETs (liquid then preliminary); ERR-06 fail-whole-refresh
   -- on either-leg error per RESEARCH §Pitfall 5.
   local account_state, state_err = M_finance.fetch_account_state(bearer)
-  if state_err then return state_err end
+  if state_err then return _forget_rejected_bearer(orgUuid, state_err) end
 
   -- Step 8: fetch all Finance API transaction records (paginated via offset).
   local fin_records_raw, fin_err = M_finance.fetch_all(effective_since, bearer)
-  if fin_err then return fin_err end
+  if fin_err then return _forget_rejected_bearer(orgUuid, fin_err) end
 
   -- Step 9: parse + split into PAYMENT / PAYMENT_FEE / PAYOUT buckets.
   -- M_finance.parse_transaction silently filters out non-Phase-4 types
