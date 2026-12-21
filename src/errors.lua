@@ -22,9 +22,10 @@
 -- strings are built exclusively from M_i18n.t templates, so no attacker-controlled
 -- response body content can surface in user-visible error messages.
 M_errors.from_http_status = function(status, body) -- luacheck: ignore body
-  -- D-24 case 1: nil status — network failure or timeout
+  -- D-24 case 1: nil status — empty body (timeout, no connection, bodyless
+  -- 5xx) or a body that is not JSON; see M_http._request_with_retry
   if status == nil then
-    return M_i18n.t("error.network", "—")
+    return M_i18n.t("error.no_response")
   end
 
   -- D-24 case 2: 2xx — success, caller handles the body; no error

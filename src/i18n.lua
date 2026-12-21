@@ -31,7 +31,20 @@ local STRINGS = {
     ["account.purpose.payment_method.unknown"]        = "unbekannt",
     ["error.invalid_grant"]       =
       "Anmeldung fehlgeschlagen: API-Key wurde abgelehnt \xe2\x80\x94 bitte in MoneyMoney pr\xc3\xbcfen.",
-    ["error.network"]             = "Netzwerkfehler: %s",
+    ["error.network"]             = "Netzwerkfehler (HTTP %s)",
+    ["error.no_response"]       =
+      "Keine verwertbare Antwort von PayPal POS \xe2\x80\x94"
+      .. " bitte sp\xc3\xa4ter erneut versuchen oder die Internetverbindung pr\xc3\xbcfen.",
+    ["error.unexpected_response"] =
+      "Unerwartete Antwort von PayPal POS \xe2\x80\x94 bitte sp\xc3\xa4ter erneut versuchen.",
+    ["error.too_many_pages"]      =
+      "Abruf abgebrochen \xe2\x80\x94 PayPal POS lieferte mehr Seiten, als die Extension"
+      .. " in einem Durchlauf verarbeitet.",
+    ["error.account_missing"]     =
+      "Die Kontodaten sind unvollst\xc3\xa4ndig \xe2\x80\x94 bitte das Konto in MoneyMoney neu einrichten.",
+    ["error.other_merchant"]      =
+      "Der hinterlegte API-Key geh\xc3\xb6rt zu einem anderen H\xc3\xa4ndler \xe2\x80\x94"
+      .. " bitte den passenden API-Key eintragen oder das Konto neu einrichten.",
     ["error.rate_limit"]          = "Anfragelimit erreicht — bitte später erneut versuchen.",
     ["error.session_expired"]     =
       "Sitzung abgelaufen \xe2\x80\x94 bitte den Abruf erneut starten.",
@@ -74,7 +87,20 @@ local STRINGS = {
     ["account.purpose.payment_method.manual"]         = "Manual",
     ["account.purpose.payment_method.unknown"]        = "unknown",
     ["error.invalid_grant"]       = "Login failed: API key was rejected \xe2\x80\x94 please check it in MoneyMoney.",
-    ["error.network"]             = "Network error: %s",
+    ["error.network"]             = "Network error (HTTP %s)",
+    ["error.no_response"]       =
+      "No usable response from PayPal POS \xe2\x80\x94"
+      .. " please try again later or check your internet connection.",
+    ["error.unexpected_response"] =
+      "Unexpected response from PayPal POS \xe2\x80\x94 please try again later.",
+    ["error.too_many_pages"]      =
+      "Fetch aborted \xe2\x80\x94 PayPal POS returned more pages than the extension"
+      .. " processes in one run.",
+    ["error.account_missing"]     =
+      "The account data is incomplete \xe2\x80\x94 please set up the account again in MoneyMoney.",
+    ["error.other_merchant"]      =
+      "The stored API key belongs to a different merchant \xe2\x80\x94"
+      .. " please enter the matching API key or set up the account again.",
     ["error.rate_limit"]          = "Rate limit reached — please try again later.",
     ["error.session_expired"]     =
       "Session expired \xe2\x80\x94 please run the refresh again.",

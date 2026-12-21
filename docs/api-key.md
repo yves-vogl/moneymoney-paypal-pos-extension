@@ -21,7 +21,7 @@ Die Extension meldet sich bei PayPal POS / Zettle mit einem API-Key an (JWT-Bear
 
 ## Sicherheit
 
-- Den API-Key speichert MoneyMoney in seiner Anmelde-Daten-Verwaltung. Die Extension legt nur das daraus erzeugte, kurzlebige Zugriffs-Token im `LocalStorage` von MoneyMoney ab, nie den Key selbst.
+- Den API-Key speichert MoneyMoney in seiner Anmelde-Daten-Verwaltung. Die Extension legt im `LocalStorage` von MoneyMoney nur das damit abgerufene, kurzlebige Zugriffs-Token mit Händlername, Kennungen und Ablaufzeit ab, nie den Key selbst.
 - Der Key wird nicht geloggt und steht in keiner Fehlermeldung.
 - Die Extension liest nur; sie schreibt nichts in Dein PayPal-POS-Konto.
 

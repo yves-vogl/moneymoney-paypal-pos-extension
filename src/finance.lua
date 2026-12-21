@@ -198,7 +198,8 @@ function M_finance.fetch_account_state(bearer)
   local l_err = M_errors.from_http_status(l_status, l_raw)
   if l_err then return nil, l_err end
   if type(liquid) ~= "table" or type(liquid.data) ~= "table" then
-    return nil, M_i18n.t("error.network", "bad_page")
+    M_log.warn("M_finance.fetch_account_state: bad_page (unexpected response shape)")
+    return nil, M_i18n.t("error.unexpected_response")
   end
 
   local balance_eur = nil
@@ -225,7 +226,8 @@ function M_finance.fetch_account_state(bearer)
   local p_err = M_errors.from_http_status(p_status, p_raw)
   if p_err then return nil, p_err end
   if type(prelim) ~= "table" or type(prelim.data) ~= "table" then
-    return nil, M_i18n.t("error.network", "bad_page")
+    M_log.warn("M_finance.fetch_account_state: bad_page (unexpected response shape)")
+    return nil, M_i18n.t("error.unexpected_response")
   end
 
   local pending_eur = nil

@@ -42,9 +42,17 @@ describe("M_errors.from_http_status", function()
   -- D-24: nil status (network/timeout/no response)
   -- -------------------------------------------------------------------------
 
-  it("nil status returns network string with dash placeholder", function()
+  it("nil status returns the no-connection text without internal tokens", function()
     local result = M_errors.from_http_status(nil, "")
-    assert.equals(M_i18n.t("error.network", "—"), result)
+    assert.equals(M_i18n.t("error.no_response"), result)
+    assert.equals(
+      "Keine verwertbare Antwort von PayPal POS \xe2\x80\x94"
+      .. " bitte sp\xc3\xa4ter erneut versuchen oder die Internetverbindung pr\xc3\xbcfen.", result)
+  end)
+
+  it("an HTTP status in the network text is recognisable as such", function()
+    assert.equals("Netzwerkfehler (HTTP 500)", M_errors.from_http_status(500, ""))
+    assert.equals("Netzwerkfehler (HTTP 999)", M_errors.from_http_status(999, ""))
   end)
 
   -- -------------------------------------------------------------------------

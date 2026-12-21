@@ -166,7 +166,7 @@ describe("token cache lifecycle (ADR-0002 amendment 2026-12)", function()
       local requests_before = #Mocks._captured_requests
       local result = RefreshAccount(account(ORG_A), 0)
 
-      assert.equals(M_i18n.t("error.session_expired"), result)
+      assert.equals(M_i18n.t("error.other_merchant"), result)
       assert.equals(requests_before, #Mocks._captured_requests,
         "no request may be sent with a bearer of the replaced credential")
       assert.is_false(storage_contains(TOKEN_OLD))
@@ -439,6 +439,37 @@ describe("token cache lifecycle (ADR-0002 amendment 2026-12)", function()
       assert.is_nil(M_auth.cached_token("org-2"))
       assert.is_false(storage_contains(TOKEN_OLD))
       assert.is_false(storage_contains(TOKEN_NEW))
+    end)
+
+    it("has_other_merchant is false when nothing is cached", function()
+      assert.is_false(M_auth.has_other_merchant("org-1"))
+    end)
+
+    it("has_other_merchant is false when only the same merchant is cached", function()
+      seed("org-1", TOKEN_OLD)
+      assert.is_false(M_auth.has_other_merchant("org-1"))
+    end)
+
+    it("has_other_merchant is true when only another merchant is cached (nested and flat)", function()
+      seed("org-2", TOKEN_NEW)
+      assert.is_true(M_auth.has_other_merchant("org-1"))
+    end)
+
+    it("has_other_merchant is true for a flat-only entry of another merchant", function()
+      seed("org-2", TOKEN_NEW)
+      LocalStorage.zettle["org-2"] = nil
+      assert.is_true(M_auth.has_other_merchant("org-1"))
+    end)
+
+    it("has_other_merchant is true for a nested-only entry of another merchant", function()
+      LocalStorage.zettle = { ["org-2"] = { access_token = TOKEN_NEW } }
+      assert.is_true(M_auth.has_other_merchant("org-1"))
+    end)
+
+    it("has_other_merchant is false when the same and another merchant are cached", function()
+      seed("org-1", TOKEN_OLD)
+      seed("org-2", TOKEN_NEW)
+      assert.is_false(M_auth.has_other_merchant("org-1"))
     end)
 
     it("invalidate_all tolerates a LocalStorage that is not a table", function()

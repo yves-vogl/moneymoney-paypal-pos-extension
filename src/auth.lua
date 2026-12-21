@@ -229,6 +229,16 @@ function M_auth.persist_session(token_table, profile, client_id)
   return nil
 end
 
+-- M_auth.has_other_merchant(orgUuid) -> boolean
+-- True when the cache holds an entry of a different merchant and none for
+-- orgUuid: the stored API key now belongs to another merchant (persist_session
+-- keeps only the entry of the current key). Read-only; creates nothing.
+function M_auth.has_other_merchant(orgUuid)
+  local orgs = _cached_orgs()
+  if orgs[orgUuid] then return false end
+  return next(orgs) ~= nil
+end
+
 -- M_auth.invalidate(orgUuid)
 -- Removes the cache entry of one merchant, nested and flat (ADR-0002 amendment
 -- 2026-12). Called when a resource endpoint answered 401 for its bearer

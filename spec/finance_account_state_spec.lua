@@ -94,6 +94,23 @@ describe("M_finance.fetch_account_state", function()
       "EUR preliminary balance must still populate when liquid is skipped")
   end)
 
+  it("fetch_account_state returns the unexpected-response text for a liquid body of the wrong shape", function()
+    Mocks.push_response({ content = '{"data":"x"}' })
+    local state, err = M_finance.fetch_account_state("AT-VALID")
+    assert.is_nil(state)
+    assert.equals(M_i18n.t("error.unexpected_response"), err)
+    assert.is_nil(err:find("bad_page", 1, true), "internal token must not reach the user")
+  end)
+
+  it("fetch_account_state returns the unexpected-response text for a preliminary body of the wrong shape", function()
+    local liquid_raw, _ = Fixtures.load("finance/finance_balance_liquid")
+    Mocks.push_response({ content = liquid_raw })
+    Mocks.push_response({ content = '{"data":"x"}' })
+    local state, err = M_finance.fetch_account_state("AT-VALID")
+    assert.is_nil(state)
+    assert.equals(M_i18n.t("error.unexpected_response"), err)
+  end)
+
   it("fetch_account_state returns (nil, err) when liquid call errors; preliminary GET NOT issued (ERR-06)", function()
     -- A non-JSON body forces M_http.get_json to return (nil, nil, raw) which
     -- routes via M_errors.from_http_status(nil) -> German error.network string.
