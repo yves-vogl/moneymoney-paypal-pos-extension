@@ -22,6 +22,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   „aktuellen“ und verweist ohne Link auf die GitHub-Releases. Bei abgelehntem
   API-Key nennt die Meldung jetzt den nächsten Schritt; bei widerrufenem
   Zugriff heißt sie „Zugriff widerrufen“ statt „Anmeldung verloren“.
+  Die Beschreibung des Feldes „Update-Check“ ist klarer formuliert.
   Buchungstexte (Verwendungszweck, Name) bleiben unverändert, bereits
   importierte Umsätze sind nicht betroffen.
 

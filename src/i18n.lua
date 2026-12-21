@@ -41,11 +41,8 @@ local STRINGS = {
     ["error.token_revoked"]       =
       "Zugriff widerrufen \xe2\x80\x94 bitte den API-Key in MoneyMoney neu eintragen.",
     ["credential.api_key.label"]  = "API-Key",
-    -- Phase 7: optional update-check + opt-out credential field
-    ["credential.update_check.label"]       = "Update-Check",
-    ["credential.update_check.description"] =
-      "Auf neue Releases pr\xc3\xbcfen (1x t\xc3\xa4glich, api.github.com). "
-      .. "Leer = aus. \"ein\"/\"ja\" = aktiv.",
+    -- Optional update check (opt-in since v1.0.2). The credential field's text
+    -- is a literal in webbanking_header.lua, which runs before this module.
     ["update.available"]          = "Update verf\xc3\xbcgbar: %s (installiert: %s) \xe2\x80\x94 %s",
     ["update.available_nolink"]   =
       "Update verf\xc3\xbcgbar: %s (installiert: %s) \xe2\x80\x94 siehe GitHub-Releases der Extension.",
@@ -87,10 +84,8 @@ local STRINGS = {
     ["error.token_revoked"]       =
       "Access revoked \xe2\x80\x94 please re-enter the API key in MoneyMoney.",
     ["credential.api_key.label"]  = "API key",
-    -- Phase 7: optional update-check + opt-out credential field
-    ["credential.update_check.label"]       = "Update check",
-    ["credential.update_check.description"] =
-      "Check for new releases (once per day, api.github.com). Empty = off. \"on\"/\"yes\" = enabled.",
+    -- Optional update check (opt-in since v1.0.2). The credential field's text
+    -- is a literal in webbanking_header.lua, which runs before this module.
     ["update.available"]          = "Update available: %s (installed: %s) \xe2\x80\x94 %s",
     ["update.available_nolink"]   =
       "Update available: %s (installed: %s) \xe2\x80\x94 see the extension's GitHub releases.",
