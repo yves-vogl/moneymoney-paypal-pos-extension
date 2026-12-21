@@ -255,8 +255,33 @@ describe("M_i18n.t() update.available_nolink (MM-C-12)", function()
   end)
 
   it("de link-less notice has two placeholders and no URL slot", function()
-    assert.equals("Update verf\xc3\xbcgbar: v1.2.3 (aktuelle Version: v1.0.0)",
+    assert.equals(
+      "Update verf\xc3\xbcgbar: v1.2.3 (installiert: v1.0.0) \xe2\x80\x94 siehe GitHub-Releases der Extension.",
       string.format(M_i18n.t("update.available_nolink"), "v1.2.3", "v1.0.0"))
+  end)
+
+  it("de notice with link keeps three placeholders in order latest, installed, url", function()
+    assert.equals("Update verf\xc3\xbcgbar: v1.2.3 (installiert: v1.0.0) \xe2\x80\x94 https://x",
+      string.format(M_i18n.t("update.available"), "v1.2.3", "v1.0.0", "https://x"))
+  end)
+
+  it("de up-to-date notice reads as a full sentence", function()
+    assert.equals("Die Extension ist aktuell (Version v1.0.0)",
+      string.format(M_i18n.t("update.up_to_date"), "v1.0.0"))
+  end)
+
+  -- Placeholder arity must match src/update.lua (_notice passes 3 / 2 args).
+  it("de and en update notices have identical placeholder counts", function()
+    local function count(s)
+      local _, n = s:gsub("%%%%", ""):gsub("%%[%a]", "")
+      return n
+    end
+    local de, en = M_i18n._strings.de, M_i18n._strings.en
+    assert.equals(3, count(de["update.available"]))
+    assert.equals(count(de["update.available"]), count(en["update.available"]))
+    assert.equals(2, count(de["update.available_nolink"]))
+    assert.equals(count(de["update.available_nolink"]), count(en["update.available_nolink"]))
+    assert.equals(count(de["update.up_to_date"]), count(en["update.up_to_date"]))
   end)
 
   it("en key exists for parity", function()

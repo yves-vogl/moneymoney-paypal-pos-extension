@@ -15,6 +15,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   Versionen; `requirements/sast.overrides` erzwingt `mcp` 1.30.0 und `wcmatch`
   11.2, ein CI-Schritt prüft, dass das Lockfile die Overrides einhält.
 
+### Geändert
+
+- **Status- und Fehlermeldungen verständlicher formuliert.** Der
+  Update-Hinweis nennt die installierte Version („installiert: …“) statt der
+  „aktuellen“ und verweist ohne Link auf die GitHub-Releases. Bei abgelehntem
+  API-Key nennt die Meldung jetzt den nächsten Schritt; bei widerrufenem
+  Zugriff heißt sie „Zugriff widerrufen“ statt „Anmeldung verloren“.
+  Buchungstexte (Verwendungszweck, Name) bleiben unverändert, bereits
+  importierte Umsätze sind nicht betroffen.
+
 ## [1.0.2] - 2026-12-11
 
 ### Sicherheit
