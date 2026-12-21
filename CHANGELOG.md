@@ -9,6 +9,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Sicherheit
 
+- **Token-Cache folgt dem hinterlegten API-Key
+  ([#114](https://github.com/yves-vogl/moneymoney-paypal-pos-extension/issues/114)).**
+  Nach einer erfolgreichen Anmeldung enthält der Token-Cache im `LocalStorage`
+  nur noch den Eintrag des Händlers, zu dem der aktuelle API-Key gehört. Bisher
+  blieb nach dem Wechsel auf den API-Key eines anderen Händlers der alte
+  Eintrag liegen, und das bestehende Konto wurde bis zu zwei Stunden lang
+  weiter mit dem Zugriffs-Token des alten Keys abgerufen. Lehnt Zettle den
+  API-Key ab oder beantwortet einen Abruf mit 401, verwirft die Extension das
+  gespeicherte Zugriffs-Token sofort, statt es bis zum Ablauf liegen zu
+  lassen.
 - **Verwundbare Semgrep-Abhängigkeiten angehoben
   ([#114](https://github.com/yves-vogl/moneymoney-paypal-pos-extension/issues/114)).**
   Betrifft nur CI. Semgrep 1.189.0 hält `mcp` und `wcmatch` auf verwundbaren

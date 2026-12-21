@@ -332,10 +332,14 @@ describe("M_auth", function()
   end)
 
   -- -------------------------------------------------------------------------
-  -- ACCT-04: multi-merchant cache isolation
+  -- ACCT-04: one merchant per bank access (ADR-0002 amendment 2026-12).
+  -- MoneyMoney keeps LocalStorage per bank access and a bank access holds one
+  -- API key. A second merchant in the same store can only come from a replaced
+  -- API key, so its entry is removed by the next successful login. The edge
+  -- cases live in spec/auth_cache_lifecycle_spec.lua.
   -- -------------------------------------------------------------------------
 
-  it("two orgs coexist in cache", function()
+  it("a login for another merchant replaces the cached merchant (ACCT-04)", function()
     M_auth.persist_session(
       { access_token = "AT-org1", expires_in = 7200 },
       { uuid = "user-1", organizationUuid = "org-1", publicName = "Merchant A" },
@@ -346,13 +350,12 @@ describe("M_auth", function()
       { uuid = "user-2", organizationUuid = "org-2", publicName = "Merchant B" },
       "client-b"
     )
-    -- Both nested entries must survive
-    assert.equals("AT-org1", M_auth.cached_token("org-1"),
-      "org-1 token must still be accessible after org-2 was written")
+    assert.is_nil(M_auth.cached_token("org-1"),
+      "org-1 token belongs to the replaced credential and must be gone")
     assert.equals("AT-org2", M_auth.cached_token("org-2"),
       "org-2 token must be accessible")
-    -- Both keys must exist in nested table
-    assert.is_not_nil(LocalStorage.zettle["org-1"])
+    assert.is_nil(LocalStorage.zettle["org-1"])
+    assert.is_nil(LocalStorage["zettle:org-1"])
     assert.is_not_nil(LocalStorage.zettle["org-2"])
   end)
 

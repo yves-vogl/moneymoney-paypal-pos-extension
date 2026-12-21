@@ -3,7 +3,8 @@
 --            AUTH-05 (no key leakage), AUTH-06 (flat-fallback cache),
 --            D-21 (two-call probe), D-22 (extract client_id from assertion payload),
 --            D-23c (nested + flat double-write), D-23d (60s pre-expiry guard),
---            D-25 (transport via M_http), SEC-03 (key safe), ACCT-04 (multi-merchant).
+--            D-25 (transport via M_http), SEC-03 (key safe), ACCT-04 (multi-merchant),
+--            ADR-0002 amendment 2026-12 (the cache follows the credential).
 -- The M_auth table is predeclared in src/webbanking_header.lua.
 -- All functions in this file run inside the do...end block that tools/build.lua
 -- wraps around each non-header/non-entry module (see tools/build.lua L164).
@@ -74,6 +75,18 @@ function M_auth._extract_client_id(jwt)
   return nil
 end
 
+-- _forget_on_rejection(status) — private
+-- ADR-0002 amendment 2026-12: 400/401/403 are the statuses M_errors maps to
+-- LoginFailed, i.e. the issuer rejected the credential of this bank access.
+-- Bearers minted for it earlier are forgotten at that moment instead of
+-- staying in LocalStorage until they expire. Network failures, 429 and 5xx
+-- say nothing about the credential and leave the cache alone.
+local function _forget_on_rejection(status)
+  if status == 400 or status == 401 or status == 403 then
+    M_auth.invalidate_all()
+  end
+end
+
 -- M_auth.exchange_assertion(api_key, client_id)
 --   -> (token_table|nil, status:integer|nil, raw_body:string)
 --
@@ -82,13 +95,16 @@ end
 -- the assertion form field and NEVER persisted — only the returned access_token
 -- enters the cache (AUTH-05 / SEC-03 / T-02-05-01).
 -- Transport is fully delegated to M_http.post_form; no log lines emitted here.
+-- A rejected grant forgets the cached bearers (see _forget_on_rejection).
 function M_auth.exchange_assertion(api_key, client_id)
   local body = {
     grant_type = "urn:ietf:params:oauth:grant-type:jwt-bearer",
     client_id  = client_id,
     assertion  = api_key,
   }
-  return M_http.post_form("https://oauth.zettle.com/token", body, {})
+  local parsed, status, raw = M_http.post_form("https://oauth.zettle.com/token", body, {})
+  _forget_on_rejection(status)
+  return parsed, status, raw
 end
 
 -- M_auth.fetch_profile(access_token)
@@ -98,11 +114,15 @@ end
 -- Returns {uuid, organizationUuid, publicName, ...} on success.
 -- Transport delegated to M_http.get_json; Authorization header never logged
 -- (T-02-04-02 / T-02-05-02 — M_http.get_json structurally omits headers from logs).
+-- A rejected profile call ends the login in LoginFailed as well and forgets the
+-- cached bearers (see _forget_on_rejection).
 function M_auth.fetch_profile(access_token)
-  return M_http.get_json(
+  local parsed, status, raw = M_http.get_json(
     "https://oauth.zettle.com/users/self",
     { Authorization = "Bearer " .. access_token }
   )
+  _forget_on_rejection(status)
+  return parsed, status, raw
 end
 
 -- _cache_write(orgUuid, entry) — private
@@ -110,11 +130,45 @@ end
 -- table AND the flat LocalStorage["zettle:"..orgUuid] JSON-string path.
 -- The flat path ensures cache survival across MoneyMoney session restarts (AUTH-06 /
 -- T-02-05-05) when Q5 prevents the nested table from persisting.
--- ACCT-04: keys by orgUuid; multiple merchants coexist without collision.
+-- ACCT-04: keys by orgUuid, so an entry can never be read for another merchant.
+local _FLAT_PREFIX = "zettle:"
+
 local function _cache_write(orgUuid, entry)
   LocalStorage.zettle = LocalStorage.zettle or {}
   LocalStorage.zettle[orgUuid] = entry
-  LocalStorage["zettle:" .. orgUuid] = JSON():set(entry):json()
+  LocalStorage[_FLAT_PREFIX .. orgUuid] = JSON():set(entry):json()
+end
+
+-- _cache_drop(orgUuid) — private
+-- Removes both representations of one entry. Never creates LocalStorage.zettle.
+local function _cache_drop(orgUuid)
+  if type(LocalStorage.zettle) == "table" then
+    LocalStorage.zettle[orgUuid] = nil
+  end
+  LocalStorage[_FLAT_PREFIX .. orgUuid] = nil
+end
+
+-- _cached_orgs() -> { [orgUuid] = true } — private
+-- Every merchant with a cache entry in either representation: a string key of
+-- the nested LocalStorage.zettle table or a flat "zettle:<orgUuid>" key (the
+-- flat key can be the only one left, see _cache_read). The set is collected
+-- first and applied by the caller afterwards, so no LocalStorage field is
+-- assigned while the store is being traversed.
+local function _cached_orgs()
+  local orgs = {}
+  if type(LocalStorage) ~= "table" then return orgs end
+  if type(LocalStorage.zettle) == "table" then
+    for orgUuid in pairs(LocalStorage.zettle) do
+      if type(orgUuid) == "string" then orgs[orgUuid] = true end
+    end
+  end
+  for key in pairs(LocalStorage) do
+    if type(key) == "string" and #key > #_FLAT_PREFIX
+        and key:sub(1, #_FLAT_PREFIX) == _FLAT_PREFIX then
+      orgs[key:sub(#_FLAT_PREFIX + 1)] = true
+    end
+  end
+  return orgs
 end
 
 -- _cache_read(orgUuid) -> entry_table|nil — private
@@ -127,7 +181,7 @@ local function _cache_read(orgUuid)
     return LocalStorage.zettle[orgUuid]
   end
   -- 2. Flat-string fallback (cross-restart persistence per D-23c / AUTH-06)
-  local raw = LocalStorage["zettle:" .. orgUuid]
+  local raw = LocalStorage[_FLAT_PREFIX .. orgUuid]
   if type(raw) == "string" and #raw > 0 then
     local ok, parsed = pcall(function()
       return JSON(raw):dictionary()
@@ -149,6 +203,11 @@ end
 -- B-02 / S-01 defensive guard: a nil or empty-string organizationUuid (e.g. from a
 -- malformed /users/self 200 response) would cause "table index is nil" in _cache_write.
 -- Return nil early so the caller can surface a clean error rather than a Lua crash.
+-- ADR-0002 amendment 2026-12: MoneyMoney keeps LocalStorage per bank access and
+-- a bank access holds one API key, hence one merchant. An entry of any other
+-- merchant was minted from a credential that has since been replaced, so a
+-- successful login removes it; its bearer must not be offered to RefreshAccount
+-- for the up to two hours it would otherwise remain fresh.
 function M_auth.persist_session(token_table, profile, client_id)
   local orgUuid = profile and profile.organizationUuid
   if type(orgUuid) ~= "string" or orgUuid == "" then
@@ -163,7 +222,33 @@ function M_auth.persist_session(token_table, profile, client_id)
     uuid         = profile.uuid,
     publicName   = profile.publicName,
   }
+  for other in pairs(_cached_orgs()) do
+    if other ~= orgUuid then _cache_drop(other) end
+  end
   _cache_write(orgUuid, entry)
+  return nil
+end
+
+-- M_auth.invalidate(orgUuid)
+-- Removes the cache entry of one merchant, nested and flat (ADR-0002 amendment
+-- 2026-12). Called when a resource endpoint answered 401 for its bearer
+-- (ADR-0005 Invariant 4): the bearer is neither offered again by cached_token
+-- nor left in LocalStorage. No re-mint; the next InitializeSession2 writes a
+-- complete entry again. Unknown merchants and non-string arguments are ignored
+-- and create nothing. Emits no log line.
+function M_auth.invalidate(orgUuid)
+  if type(orgUuid) ~= "string" or orgUuid == "" then return nil end
+  _cache_drop(orgUuid)
+  return nil
+end
+
+-- M_auth.invalidate_all()
+-- Removes the cache entry of every merchant. Called when the issuer rejects
+-- the credential of this bank access (see _forget_on_rejection).
+function M_auth.invalidate_all()
+  for orgUuid in pairs(_cached_orgs()) do
+    _cache_drop(orgUuid)
+  end
   return nil
 end
 
