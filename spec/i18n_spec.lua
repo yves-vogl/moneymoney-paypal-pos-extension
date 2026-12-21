@@ -245,6 +245,57 @@ describe("M_i18n.t() Plan 04-02 fee / payout / payment-method keys (D-49 / D-57 
 
 end)
 
+describe("M_i18n.t() readable error texts (issue #114)", function()
+  setup(function()
+    Mocks.setup()
+    load_artifact()
+  end)
+  teardown(function()
+    Mocks.teardown()
+  end)
+
+  local function count(s)
+    local _, n = s:gsub("%%%%", ""):gsub("%%[%a]", "")
+    return n
+  end
+
+  it("de texts are the agreed wording", function()
+    assert.equals("Netzwerkfehler (HTTP 502)", M_i18n.t("error.network", "502"))
+    assert.equals(
+      "Unerwartete Antwort von PayPal POS \xe2\x80\x94 bitte sp\xc3\xa4ter erneut versuchen.",
+      M_i18n.t("error.unexpected_response"))
+    assert.equals(
+      "Der hinterlegte API-Key geh\xc3\xb6rt zu einem anderen H\xc3\xa4ndler \xe2\x80\x94"
+      .. " bitte den passenden API-Key eintragen oder das Konto neu einrichten.",
+      M_i18n.t("error.other_merchant"))
+  end)
+
+  it("de and en have the same placeholder counts for the error keys", function()
+    local de, en = M_i18n._strings.de, M_i18n._strings.en
+    local keys = { "error.network", "error.no_response", "error.unexpected_response",
+      "error.too_many_pages", "error.account_missing", "error.other_merchant" }
+    for _, key in ipairs(keys) do
+      assert.is_string(de[key], key)
+      assert.is_string(en[key], key)
+      assert.equals(count(de[key]), count(en[key]), key)
+    end
+    assert.equals(1, count(de["error.network"]))
+    assert.equals(0, count(de["error.no_response"]))
+  end)
+
+  it("no error text shows an internal token", function()
+    for _, lang in ipairs({ "de", "en" }) do
+      for key, text in pairs(M_i18n._strings[lang]) do
+        if key:find("^error%.") then
+          for _, token in ipairs({ "bad_page", "max_pages", "missing_account" }) do
+            assert.is_nil(text:find(token, 1, true), lang .. " " .. key)
+          end
+        end
+      end
+    end
+  end)
+end)
+
 describe("M_i18n.t() update.available_nolink (MM-C-12)", function()
   setup(function()
     Mocks.setup()

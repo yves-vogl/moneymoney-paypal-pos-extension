@@ -106,11 +106,21 @@ describe("M_pagination.offset_iterate", function()
     local all, err = M_pagination.offset_iterate(fetch_fn, { offset = 0, limit = LIMIT })
     assert.is_nil(all, "must return nil records when guard fires")
     assert.is_string(err, "must return error string")
-    assert.is_truthy(err:find("Netzwerk", 1, true) or err:find("max", 1, true),
-      "error must mention max-pages, got: " .. tostring(err))
+    assert.equals(M_i18n.t("error.too_many_pages"), err)
+    assert.is_nil(err:find("max_pages", 1, true), "internal token must not reach the user")
     -- The guard triggers AFTER MAX_PAGES iterations; we expect exactly 50 fetches.
     assert.equals(50, call_index,
       "expected exactly 50 fetch calls before guard fires, got: " .. tostring(call_index))
+  end)
+
+  it("returns the unexpected-response text when the page has no data table", function()
+    local function fetch_fn(_params) -- luacheck: ignore 431
+      return {}, 200, "{}"
+    end
+    local all, err = M_pagination.offset_iterate(fetch_fn, { offset = 0, limit = 5 })
+    assert.is_nil(all)
+    assert.equals(M_i18n.t("error.unexpected_response"), err)
+    assert.is_nil(err:find("bad_page", 1, true), "internal token must not reach the user")
   end)
 
   it("does NOT mutate the caller's initial_params table", function()

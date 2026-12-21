@@ -331,10 +331,8 @@ describe("entry.lua callbacks", function()
     -- error.network instead of a transaction table. The Phase-1 fixture body is gone.
     local r = RefreshAccount({}, 0)
     assert.is_string(r, "RefreshAccount must return a string error when accountNumber is absent")
-    assert.truthy(
-      r:find("missing_account", 1, true) or r:find("Netzwerkfehler", 1, true),
-      "expected German error.network envelope, got: " .. tostring(r)
-    )
+    assert.equals(M_i18n.t("error.account_missing"), r)
+    assert.is_nil(r:find("missing_account", 1, true), "internal token must not reach the user")
   end)
 
   -- -------------------------------------------------------------------------
@@ -478,10 +476,7 @@ describe("RefreshAccount Phase-3 pipeline (SALE-01..06+08 / D-31 / D-33 / D-37 /
   it("RefreshAccount returns error string when accountNumber is missing (guard)", function()
     local result = RefreshAccount({ balance = 0 }, 0)
     assert.is_string(result, "expected error string when accountNumber is absent")
-    assert.truthy(
-      result:find("missing_account", 1, true) or result:find("Netzwerkfehler", 1, true),
-      "expected German error.network envelope, got: " .. tostring(result)
-    )
+    assert.equals(M_i18n.t("error.account_missing"), result)
   end)
 
   it("RefreshAccount returns error.session_expired when cached_token is nil (D-41 / MM-C-10)", function()
@@ -490,6 +485,17 @@ describe("RefreshAccount Phase-3 pipeline (SALE-01..06+08 / D-31 / D-33 / D-37 /
     assert.is_string(result, "expected error string when no token in cache")
     assert.equals(M_i18n.t("error.session_expired"), result,
       "D-41: result must be the German error.session_expired message")
+  end)
+
+  it("RefreshAccount returns error.other_merchant when only another merchant is cached", function()
+    seed_token("org-other")
+    local result = RefreshAccount({ accountNumber = "org-no-token", currency = "EUR", balance = 0 }, 0)
+    assert.equals(M_i18n.t("error.other_merchant"), result)
+    assert.equals(0, #Mocks._captured_requests, "no request without a bearer for this merchant")
+  end)
+
+  it("RefreshAccount returns error.account_missing for an empty accountNumber", function()
+    assert.equals(M_i18n.t("error.account_missing"), RefreshAccount({ accountNumber = "" }, 0))
   end)
 
   it("RefreshAccount returns transactions for purchase_simple_sale fixture (happy path)", function()

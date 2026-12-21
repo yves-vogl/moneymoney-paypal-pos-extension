@@ -212,8 +212,8 @@ describe("M_finance.fetch", function()
     assert.is_nil(status, "empty body must yield nil status")
     local err = M_errors.from_http_status(status, "")
     assert.is_string(err)
-    assert.is_truthy(err:find("Netzwerkfehler", 1, true),
-      "empty body must route to the German Netzwerkfehler envelope")
+    assert.equals(M_i18n.t("error.no_response"), err,
+      "empty body must route to the German no-connection text")
   end)
 
 end)
@@ -267,9 +267,8 @@ describe("M_finance.fetch_all", function()
     local records, err = M_finance.fetch_all(1714521600, "AT-VALID")
     assert.is_nil(records, "fetch_all must return nil records on error")
     assert.is_string(err, "fetch_all must return an error string on error")
-    assert.is_truthy(err:find("Netzwerkfehler", 1, true)
-                  or err:find("Netzwerk", 1, true),
-      "fetch_all error must mention Netzwerkfehler, got: " .. tostring(err))
+    assert.equals(M_i18n.t("error.no_response"), err,
+      "fetch_all error must be the no-connection text")
   end)
 
   it("fetch_all returns empty array on finance_empty fixture (incremental empty-refresh)", function()

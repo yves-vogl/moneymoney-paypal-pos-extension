@@ -10,7 +10,7 @@
 -- Phase 5 (Plan 05-03): retry-with-backoff for 5xx (3 attempts, {1,2,4}s);
 --   single-retry on 429 honoring Retry-After (integer-only, 60s cap, 30s default);
 --   599 sentinel on 5xx exhaustion → M_errors maps to error.server_busy (Plan 05-02);
---   empty-body / nil-status preserved as Phase-2 ERR-05 path (error.network).
+--   empty-body / nil-status preserved as Phase-2 ERR-05 path (error.no_response).
 --   See ADR-0005 Invariants 2 + 3 + Carve-out 2.
 
 -- Module-local Connection, reused across requests (D-25).
@@ -204,7 +204,7 @@ end
 --
 -- Retry decision matrix (per attempt):
 --   empty body          → retry up to MAX (treat as 5xx-equivalent per RESEARCH §4.b);
---                         exhausted → return (nil, nil, raw) so M_errors maps to error.network
+--                         exhausted → return (nil, nil, raw) so M_errors maps to error.no_response
 --   429 (from _infer_status)  → single retry honoring Retry-After, then return (parsed, 429, raw)
 --                         caller maps 429 → error.rate_limit
 --   5xx (from _infer_status)  → retry up to MAX; exhausted → return (parsed, 599, raw)

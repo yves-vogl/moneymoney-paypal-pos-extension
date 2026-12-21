@@ -166,7 +166,8 @@ function RefreshAccount(account, since) -- luacheck: ignore 431
   -- T-03-W4-02: guard against missing / non-string / empty accountNumber.
   local orgUuid = account and account.accountNumber
   if type(orgUuid) ~= "string" or orgUuid == "" then
-    return M_i18n.t("error.network", "missing_account")
+    M_log.warn("RefreshAccount: missing_account (accountNumber absent or empty)")
+    return M_i18n.t("error.account_missing")
   end
 
   -- Step 3 (before Step 2 so effective_since is ready for the log line):
@@ -197,6 +198,11 @@ function RefreshAccount(account, since) -- luacheck: ignore 431
   -- to start the refresh again; InitializeSession2 mints a fresh token.
   local bearer = M_auth.cached_token(orgUuid)
   if not bearer then
+    -- The cache follows the API key (persist_session): an entry of another
+    -- merchant means the stored key now belongs to someone else.
+    if M_auth.has_other_merchant(orgUuid) then
+      return M_i18n.t("error.other_merchant")
+    end
     return M_i18n.t("error.session_expired")
   end
 

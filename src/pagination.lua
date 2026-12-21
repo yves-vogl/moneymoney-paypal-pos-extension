@@ -45,7 +45,7 @@ M_pagination.iterate = function(fetch_page_fn, initial_params)
     -- malformed server responses. Log a German-safe WARN line (SEC-03: no PII/Bearer).
     if page_count > MAX_PAGES then
       M_log.warn("M_pagination.iterate: MAX_PAGES exceeded, aborting")
-      return nil, M_i18n.t("error.network", "max_pages")
+      return nil, M_i18n.t("error.too_many_pages")
     end
 
     -- Call the injected page-fetcher (D-43: transport owned by fetch_page_fn).
@@ -70,7 +70,8 @@ M_pagination.iterate = function(fetch_page_fn, initial_params)
 
     -- Page-shape guard: protect against nil responses and non-table purchases fields.
     if type(page) ~= "table" or type(page.purchases) ~= "table" then
-      return nil, M_i18n.t("error.network", "bad_page")
+      M_log.warn("M_pagination: bad_page (unexpected response shape)")
+      return nil, M_i18n.t("error.unexpected_response")
     end
 
     -- Accumulate this page's purchases into the result list.
@@ -139,7 +140,7 @@ M_pagination.offset_iterate = function(fetch_page_fn, initial_params)
 
     if page_count > MAX_PAGES then
       M_log.warn("M_pagination.offset_iterate: MAX_PAGES exceeded, aborting")
-      return nil, M_i18n.t("error.network", "max_pages")
+      return nil, M_i18n.t("error.too_many_pages")
     end
 
     local page, status, raw = fetch_page_fn(params)
@@ -155,7 +156,8 @@ M_pagination.offset_iterate = function(fetch_page_fn, initial_params)
     if err then return nil, err end
 
     if type(page) ~= "table" or type(page.data) ~= "table" then
-      return nil, M_i18n.t("error.network", "bad_page")
+      M_log.warn("M_pagination: bad_page (unexpected response shape)")
+      return nil, M_i18n.t("error.unexpected_response")
     end
 
     for _, r in ipairs(page.data) do

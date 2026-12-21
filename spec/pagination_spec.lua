@@ -158,8 +158,8 @@ describe("M_pagination", function()
 
     assert.is_nil(all, "expected nil purchases on MAX_PAGES abort")
     assert.is_string(err, "expected an error string on MAX_PAGES abort")
-    assert.truthy(err:find("max_pages", 1, true),
-      "error string must contain 'max_pages' placeholder, got: " .. tostring(err))
+    assert.equals(M_i18n.t("error.too_many_pages"), err)
+    assert.is_nil(err:find("max_pages", 1, true), "internal token must not reach the user")
   end)
 
   -- -------------------------------------------------------------------------
@@ -176,9 +176,8 @@ describe("M_pagination", function()
 
     assert.is_nil(all, "expected nil purchases on HTTP error")
     assert.is_string(err, "expected an error string on HTTP error")
-    -- Matches the exact error.network output for nil status ("—" placeholder).
-    assert.equals(M_i18n.t("error.network", "—"), err,
-      "error string must match M_i18n.t('error.network', '—')")
+    assert.equals(M_i18n.t("error.no_response"), err,
+      "error string must match M_i18n.t('error.no_response')")
   end)
 
   -- -------------------------------------------------------------------------
@@ -195,8 +194,8 @@ describe("M_pagination", function()
 
     assert.is_nil(all, "expected nil purchases on invalid page shape")
     assert.is_string(err, "expected an error string on invalid page shape")
-    assert.truthy(err:find("bad_page", 1, true),
-      "error string must contain 'bad_page' placeholder, got: " .. tostring(err))
+    assert.equals(M_i18n.t("error.unexpected_response"), err)
+    assert.is_nil(err:find("bad_page", 1, true), "internal token must not reach the user")
   end)
 
   -- -------------------------------------------------------------------------

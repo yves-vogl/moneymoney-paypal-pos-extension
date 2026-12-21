@@ -35,6 +35,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   Die Beschreibung des Feldes „Update-Check“ ist klarer formuliert.
   Buchungstexte (Verwendungszweck, Name) bleiben unverändert, bereits
   importierte Umsätze sind nicht betroffen.
+- **Fehlermeldungen ohne interne Kürzel
+  ([#114](https://github.com/yves-vogl/moneymoney-paypal-pos-extension/issues/114)).**
+  Fehlende oder unerwartete Antworten, zu viele Seiten und unvollständige
+  Kontodaten haben jetzt eigene verständliche Texte statt „Netzwerkfehler: bad_page“
+  und Ähnlichem; bei anderen HTTP-Fehlern heißt es „Netzwerkfehler (HTTP …)“.
+  Gehört der hinterlegte API-Key zu einem anderen Händler, sagt die Meldung das
+  und nennt den nächsten Schritt, statt zum erneuten Abruf aufzufordern.
 
 ## [1.0.2] - 2026-12-11
 

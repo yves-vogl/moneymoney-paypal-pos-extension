@@ -13,7 +13,7 @@ Die ausführliche FAQ mit bekannten Grenzen, Datenschutz und der Frage „inoffi
 ## Kurzform der wichtigsten Punkte
 
 - **Keine Telemetrie.** Die Extension spricht nur mit `oauth.zettle.com`, `purchase.izettle.com` und `finance.izettle.com`. Eine vierte Verbindung, zu `api.github.com`, gibt es nur, wenn Du den **Update-Check** einschaltest. Er ist standardmäßig aus; einschalten: im zweiten Feld „Update-Check" des Kontos `ein` eintragen. Er läuft höchstens einmal pro 24 Stunden und nach dem Datenabruf; Fehler dabei bleiben unbemerkt.
-- **API-Key** bleibt in MoneyMoneys Anmelde-Daten-Verwaltung. Die Extension speichert nur ein kurzlebiges Zugriffs-Token im `LocalStorage` von MoneyMoney.
+- **API-Key** bleibt in MoneyMoneys Anmelde-Daten-Verwaltung. Im `LocalStorage` von MoneyMoney speichert die Extension nur das kurzlebige Zugriffs-Token mit Händlername, Kennungen und Ablaufzeit, dazu bei eingeschaltetem Update-Check dessen letztes Ergebnis. Den API-Key speichert sie dort nie.
 - **Nur lesend.** Die Extension schreibt nichts in Dein PayPal-POS-Konto.
 - **Keine GoBD-Konformität zugesichert.** Die Extension liefert Rohdaten; die buchhalterische Bewertung liegt bei Deiner Steuerberatung.
 - **Inoffizielle Extension.** In MoneyMoney muss „Inoffizielle Extensions erlauben" aktiv sein. Die Git-Tags sind GPG-signiert (Maintainer-Fingerabdruck `FDE07046 A617 8E89 ADB5 7FD3 DE30 0C53 D8E1 8642`); wie Du ein Release prüfst, steht unter [Installation](installation.md).

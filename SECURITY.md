@@ -182,10 +182,15 @@ sufficient.
    not block `require`, `io` or `os` (ADR-0003, Q1); the sandbox gates in the
    controls table keep the sources away from them. MoneyMoney stores the API
    key as a credential and the extension never persists it. The extension
-   writes only the short-lived access token to `LocalStorage`
-   ([ADR-0002](docs/adr/0002-localstorage-token-cache.md)); how MoneyMoney
-   protects `LocalStorage` on disk is not documented, so the token's short
-   lifetime is the mitigation, not the storage.
+   writes to `LocalStorage` only the short-lived access token and its
+   session metadata, keyed by organization UUID: `client_id`, the Zettle
+   user `uuid`, `publicName`, `obtained_at` and `expires_at`
+   ([ADR-0002](docs/adr/0002-localstorage-token-cache.md)). The optional
+   update check adds one more entry, `update_check` (`checked_at`,
+   `latest_tag`, `html_url`). The API key, which is also the JWT assertion
+   sent to Zettle, is never written. How MoneyMoney protects `LocalStorage`
+   on disk is not documented, so the token's short lifetime is the
+   mitigation, not the storage.
 2. **Extension ↔ Zettle API.** All requests travel over HTTPS through
    MoneyMoney's `Connection()`, which performs system TLS certificate
    verification by default; the extension never disables verification and

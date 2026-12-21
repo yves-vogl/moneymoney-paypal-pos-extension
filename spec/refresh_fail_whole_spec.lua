@@ -118,8 +118,8 @@ describe("RefreshAccount fail-whole-refresh (ERR-06 / D-66 / ADR-0005 Invariant 
       "ERR-06 case 1: RefreshAccount must return an error STRING when finance state errors, "
       .. "got: " .. type(r1))
     assert.is_truthy(#r1 > 0, "error string must be non-empty")
-    assert.equals(M_i18n.t("error.network", "—"), r1,
-      "ERR-06 case 1: empty-body finance retry exhaust must surface i18n error.network with em-dash")
+    assert.equals(M_i18n.t("error.no_response"), r1,
+      "ERR-06 case 1: empty-body finance retry exhaust must surface i18n error.no_response")
 
     -- (b) the purchase fetch DID happen (pre-failure step actually ran)
     local saw_purchase, saw_finance_state = false, false
@@ -256,7 +256,7 @@ describe("RefreshAccount fail-whole-refresh (ERR-06 / D-66 / ADR-0005 Invariant 
     assert.is_string(r1,
       "ERR-06 case 3: RefreshAccount must return an error STRING on finance network failure, "
       .. "got: " .. type(r1))
-    assert.equals(M_i18n.t("error.network", "—"), r1,
+    assert.equals(M_i18n.t("error.no_response"), r1,
       "ERR-06 case 3: finance empty-body retry exhaust must surface error.network "
       .. "(ADR-0005 Invariant 5 + ERR-05 regression gate)")
 
@@ -331,7 +331,7 @@ describe("RefreshAccount fail-whole-refresh (ERR-06 / D-66 / ADR-0005 Invariant 
     assert.is_string(r1,
       "ERR-06 case 4: RefreshAccount must return an error STRING on purchase failure, "
       .. "got: " .. type(r1))
-    assert.equals(M_i18n.t("error.network", "—"), r1,
+    assert.equals(M_i18n.t("error.no_response"), r1,
       "ERR-06 case 4: purchase empty-body retry exhaust must surface error.network")
 
     -- (b) captured_requests shows ONLY purchases.izettle.com URLs
