@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.0.3] - 2026-12-21
+
 ### Sicherheit
 
 - **Zugriffs-Token wird am Ende der Sitzung entfernt
@@ -28,7 +30,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   lassen.
 - **Verwundbare Semgrep-Abhängigkeiten angehoben
   ([#114](https://github.com/yves-vogl/moneymoney-paypal-pos-extension/issues/114)).**
-  Betrifft nur CI. Semgrep 1.189.0 hält `mcp` und `wcmatch` auf verwundbaren
+  Betrifft nur CI. Semgrep 1.190.0 hält `mcp` und `wcmatch` auf verwundbaren
   Versionen; `requirements/sast.overrides` erzwingt `mcp` 1.30.0 und `wcmatch`
   11.2, ein CI-Schritt prüft, dass das Lockfile die Overrides einhält.
 
@@ -385,7 +387,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - GitHub-Sponsors-Funding-Metadaten (`.github/FUNDING.yml`) und
   *Unterstützen*-Abschnitt im README.
 
-[Unreleased]: https://github.com/yves-vogl/moneymoney-paypal-pos-extension/compare/v1.0.2...HEAD
+[Unreleased]: https://github.com/yves-vogl/moneymoney-paypal-pos-extension/compare/v1.0.3...HEAD
+[1.0.3]: https://github.com/yves-vogl/moneymoney-paypal-pos-extension/compare/v1.0.2...v1.0.3
 [1.0.2]: https://github.com/yves-vogl/moneymoney-paypal-pos-extension/compare/v1.0.1...v1.0.2
 [1.0.1]: https://github.com/yves-vogl/moneymoney-paypal-pos-extension/compare/v1.0.0...v1.0.1
 [1.0.0]: https://github.com/yves-vogl/moneymoney-paypal-pos-extension/releases/tag/v1.0.0
