@@ -1,6 +1,6 @@
 # uv overrides for the Semgrep SAST toolchain (requirements/sast.in).
 #
-# semgrep 1.189.0 (the latest release) declares `mcp==1.29.0` and
+# semgrep 1.190.0 (the latest release) declares `mcp==1.29.0` and
 # `wcmatch~=8.3`. Both versions carry open advisories (Dependabot alerts on
 # this repository), and no semgrep release with patched pins exists yet, so
 # the resolver is forced onto the first patched release of each:
