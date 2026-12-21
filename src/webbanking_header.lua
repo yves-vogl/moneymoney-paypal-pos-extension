@@ -45,7 +45,7 @@ WebBanking{
     },
     {
       label       = "Update-Check",
-      description = "Auf neue Releases prüfen (1x täglich, api.github.com). Leer = aus. \"ein\"/\"ja\" = aktiv.",
+      description = "Auf neue Versionen prüfen (einmal täglich, api.github.com). Leer = aus, „ein“ oder „ja“ = aktiv.",
       secret      = false,
     },
   },
