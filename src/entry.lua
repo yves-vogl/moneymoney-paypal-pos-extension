@@ -494,6 +494,10 @@ end
 
 function EndSession()
   M_log.info("EndSession called")
+  -- The cached token only serves the calls of this session, so it is removed
+  -- here, before the connection is closed: it is gone even if shutdown fails.
+  -- See ADR-0002, amendment 2026-12-21.
+  M_auth.invalidate_all()
   M_http.shutdown()
   return nil
 end

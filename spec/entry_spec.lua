@@ -3,7 +3,7 @@
 -- Coverage: walking-skeleton gate (SupportsBank, InitializeSession2,
 --           ListAccounts, RefreshAccount, EndSession) + Phase-2 integration
 --           (D-21 two-call probe, D-22 client_id extraction, D-23a/b cache
---           read, D-25 EndSession shutdown, AUTH-06 cache survival).
+--           read, D-25 EndSession shutdown, EndSession clears the cache).
 --
 -- Loading strategy (Wave 3 upgrade):
 --   before_each — rebuild artifact + dofile + reset mocks so each test gets
@@ -336,30 +336,76 @@ describe("entry.lua callbacks", function()
   end)
 
   -- -------------------------------------------------------------------------
-  -- EndSession — D-25 + AUTH-06
+  -- EndSession — D-25 + cache removal (AUTH-06 retired 2026-12-21)
   -- -------------------------------------------------------------------------
 
   it("EndSession returns nil", function()
     assert.is_nil(EndSession())
   end)
 
-  it("EndSession does NOT clear LocalStorage cache (AUTH-06)", function()
-    local tok_raw = Fixtures.load("auth/token_ok")
-    local usr_raw = Fixtures.load("auth/users_self_ok")
-    Mocks.push_response({ content = tok_raw })
-    Mocks.push_response({ content = usr_raw })
-    InitializeSession2(ProtocolWebBanking, "PayPal POS", 2, { { value = VALID_JWT } }, false)
+  local ORG = "b2c3d4e5-f6a7-8901-bcde-f12345678901"
 
-    local org = "b2c3d4e5-f6a7-8901-bcde-f12345678901"
-    assert.is_not_nil(LocalStorage.zettle[org])
-    local flat_before = LocalStorage["zettle:" .. org]
+  local function login()
+    Mocks.push_response({ content = Fixtures.load("auth/token_ok") })
+    Mocks.push_response({ content = Fixtures.load("auth/users_self_ok") })
+    InitializeSession2(ProtocolWebBanking, "PayPal POS", 2, { { value = VALID_JWT } }, false)
+  end
+
+  -- Maintainer decision 2026-12-21 (#114, ADR-0002 amendment): EndSession
+  -- removes the cached token; AUTH-06 ("cache survives EndSession") is retired.
+  it("EndSession removes the nested and the flat cache entry", function()
+    login()
+    assert.is_not_nil(LocalStorage.zettle[ORG])
+    assert.is_string(LocalStorage["zettle:" .. ORG])
+    assert.is_string(M_auth.cached_token(ORG))
 
     EndSession()
 
-    -- Cache must survive EndSession (AUTH-06: NEVER clear LocalStorage in EndSession)
-    assert.is_not_nil(LocalStorage.zettle)
-    assert.is_not_nil(LocalStorage.zettle[org])
-    assert.equals(flat_before, LocalStorage["zettle:" .. org])
+    assert.is_nil(LocalStorage.zettle[ORG])
+    assert.is_nil(LocalStorage["zettle:" .. ORG])
+    assert.is_nil(M_auth.cached_token(ORG))
+  end)
+
+  it("EndSession keeps update_check and unrelated LocalStorage keys", function()
+    login()
+    LocalStorage.update_check = { last_check = 123 }
+    LocalStorage.unrelated_key = "keep-me"
+
+    EndSession()
+
+    assert.same({ last_check = 123 }, LocalStorage.update_check)
+    assert.equals("keep-me", LocalStorage.unrelated_key)
+  end)
+
+  it("token stays available to every RefreshAccount of the session until EndSession", function()
+    login()
+    for _ = 1, 2 do
+      Mocks.push_response({ content = Fixtures.load("purchases/purchase_simple_sale") })
+      Mocks.push_response({ content = Fixtures.load("finance/finance_balance_liquid") })
+      Mocks.push_response({ content = Fixtures.load("finance/finance_balance_preliminary") })
+      Mocks.push_response({ content = Fixtures.load("finance/finance_empty") })
+      local result = RefreshAccount({ accountNumber = ORG, currency = "EUR", balance = 0 }, 0)
+      assert.is_table(result)
+      assert.is_string(M_auth.cached_token(ORG), "token must survive RefreshAccount")
+    end
+
+    EndSession()
+
+    assert.is_nil(M_auth.cached_token(ORG))
+  end)
+
+  it("EndSession removes the token even when M_http.shutdown raises", function()
+    login()
+    local orig_shutdown = M_http.shutdown
+    M_http.shutdown = function() error("shutdown failed") end
+
+    local ok = pcall(EndSession)
+    M_http.shutdown = orig_shutdown
+
+    assert.is_false(ok)
+    assert.is_nil(LocalStorage.zettle[ORG])
+    assert.is_nil(LocalStorage["zettle:" .. ORG])
+    assert.is_nil(M_auth.cached_token(ORG))
   end)
 
   it("EndSession calls M_http.shutdown (connection released)", function()
@@ -390,24 +436,13 @@ describe("entry.lua callbacks", function()
     assert.equals(2, conn_calls)
   end)
 
-  it("cache survives EndSession + simulated restart via flat fallback (AUTH-06)", function()
-    -- Phase 1: populate cache via two-call probe
-    local tok_raw = Fixtures.load("auth/token_ok")
-    local usr_raw = Fixtures.load("auth/users_self_ok")
-    Mocks.push_response({ content = tok_raw })
-    Mocks.push_response({ content = usr_raw })
-    InitializeSession2(ProtocolWebBanking, "PayPal POS", 2, { { value = VALID_JWT } }, false)
+  it("cached_token reads the flat entry when the nested table is gone (no EndSession)", function()
+    login()
 
-    local org = "b2c3d4e5-f6a7-8901-bcde-f12345678901"
-
-    -- Phase 2: EndSession closes connection but leaves LocalStorage intact
-    EndSession()
-
-    -- Phase 3: simulate restart — nested table lost (Q5 worst-case)
+    -- Q5 worst case: the nested table is lost, only the flat string remains.
     LocalStorage.zettle = nil
 
-    -- Phase 4: flat-fallback path still returns the access_token
-    local token = M_auth.cached_token(org)
+    local token = M_auth.cached_token(ORG)
     assert.is_string(token)
     assert.is_truthy(#token > 0)
   end)

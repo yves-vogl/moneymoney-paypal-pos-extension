@@ -185,7 +185,10 @@ sufficient.
    writes to `LocalStorage` only the short-lived access token and its
    session metadata, keyed by organization UUID: `client_id`, the Zettle
    user `uuid`, `publicName`, `obtained_at` and `expires_at`
-   ([ADR-0002](docs/adr/0002-localstorage-token-cache.md)). The optional
+   ([ADR-0002](docs/adr/0002-localstorage-token-cache.md)). These entries
+   exist only while a refresh runs; `EndSession` removes them. If MoneyMoney
+   ends a run without calling `EndSession`, they stay until the next login
+   replaces them or they expire. The optional
    update check adds one more entry, `update_check` (`checked_at`,
    `latest_tag`, `html_url`). The API key, which is also the JWT assertion
    sent to Zettle, is never written. How MoneyMoney protects `LocalStorage`

@@ -3,8 +3,8 @@
 ## Status
 
 ACCEPTED. Parts of the Decision no longer describe the code; see
-"Amendment 2026-12 (review #114)" and "Amendment 2026-12 (cache lifecycle)"
-at the end.
+"Amendment 2026-12 (review #114)", "Amendment 2026-12 (cache lifecycle)" and
+"Amendment 2026-12-21 (EndSession clears the cache)" at the end.
 
 ## Date
 
@@ -223,3 +223,37 @@ that credential.
   `pairs(LocalStorage)` returning the stored keys. The API reference describes
   `LocalStorage` as a Lua table; the behaviour was not observed in MoneyMoney
   itself. Leftovers that also exist in the nested table are found either way.
+
+## Amendment 2026-12-21 (EndSession clears the cache)
+
+The maintainer decided on 2026-12-21, following the recommendation in the
+review in #114, that `EndSession` removes the cached token.
+
+- **Decision.** `EndSession` calls `M_auth.invalidate_all()` before
+  `M_http.shutdown()`, so the token is gone even if closing the connection
+  fails. `invalidate_all` removes every merchant entry, nested
+  (`LocalStorage.zettle[org]`) and flat (`"zettle:<org>"`). `update_check` and
+  all other `LocalStorage` keys stay. The flat-key read fallback in
+  `_cache_read` is unchanged.
+- **Reason.** Nothing reads the token after the session: `InitializeSession2`
+  mints a new one on every login and never consults the cache, and
+  `RefreshAccount` and `ListAccounts` run inside the session, between login
+  and `EndSession` (WebBanking API reference, "Ablauf", checked 2026-12-21:
+  "Bankzugang einrichten" is `InitializeSession`, `ListAccounts`, then
+  `RefreshAccount` per account, then `EndSession`; "Kontenrundruf" is
+  `InitializeSession`, `RefreshAccount` per account, then `EndSession`).
+  Until now the bearer stayed at rest in `LocalStorage` for up to two hours
+  after the last use, with no benefit.
+- **No additional requests.** The cache never saved a token request, and
+  clearing it adds none. Zettle's rate limits are unaffected, however many
+  accounts refresh.
+- **Supersedes.** The bullet "`EndSession` does not clear the cache" in
+  "Amendment 2026-12 (review #114)", and the statement "`EndSession` leaves
+  the entry in place" under "Unchanged" in "Amendment 2026-12 (cache
+  lifecycle)". Requirement AUTH-06 (the token cache survives a MoneyMoney
+  restart) is retired.
+- **Limits.** If MoneyMoney ends a run without calling `EndSession`, for
+  example after an aborted run, the entry stays until the next login replaces
+  it or it expires, exactly as before. Whether MoneyMoney always calls
+  `EndSession` was not observed in MoneyMoney itself; the statement rests on
+  the API reference.
