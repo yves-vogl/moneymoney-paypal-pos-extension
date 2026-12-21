@@ -339,10 +339,16 @@ describe("Phase-3 surface preservation (audit per RESEARCH §Pitfall 8 + "
       "        accountNumber = \"paypal-pos-fixture-001\",",
       1, true), "ListAccounts empty-cache fixture has drifted from Phase-3 baseline")
 
-    -- EndSession: full three-line body (no Phase-4 additions).
+    -- EndSession: exact body pin. Changed by the maintainer decision of
+    -- 2026-12-21 (#114, ADR-0002 amendment): the cached token is removed
+    -- before the connection is closed.
     assert.is_truthy(content:find(
       "function EndSession()\n"
       .. "  M_log.info(\"EndSession called\")\n"
+      .. "  -- The cached token only serves the calls of this session, so it is removed\n"
+      .. "  -- here, before the connection is closed: it is gone even if shutdown fails.\n"
+      .. "  -- See ADR-0002, amendment 2026-12-21.\n"
+      .. "  M_auth.invalidate_all()\n"
       .. "  M_http.shutdown()\n"
       .. "  return nil\n"
       .. "end",

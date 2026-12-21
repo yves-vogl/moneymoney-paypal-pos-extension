@@ -1,6 +1,7 @@
 -- src/auth.lua
 -- Ownership: AUTH-02 (jwt-bearer grant body), AUTH-04 (cached_token expiry guard),
---            AUTH-05 (no key leakage), AUTH-06 (flat-fallback cache),
+--            AUTH-05 (no key leakage), AUTH-06 (flat-fallback cache; the
+--            "survives EndSession" part retired 2026-12-21, see ADR-0002),
 --            D-21 (two-call probe), D-22 (extract client_id from assertion payload),
 --            D-23c (nested + flat double-write), D-23d (60s pre-expiry guard),
 --            D-25 (transport via M_http), SEC-03 (key safe), ACCT-04 (multi-merchant),
@@ -128,8 +129,9 @@ end
 -- _cache_write(orgUuid, entry) — private
 -- D-23c double-write: always writes to BOTH the nested LocalStorage.zettle[orgUuid]
 -- table AND the flat LocalStorage["zettle:"..orgUuid] JSON-string path.
--- The flat path ensures cache survival across MoneyMoney session restarts (AUTH-06 /
--- T-02-05-05) when Q5 prevents the nested table from persisting.
+-- The flat path keeps the entry readable within a session (AUTH-06 / T-02-05-05)
+-- when Q5 prevents the nested table from persisting. EndSession removes both
+-- representations (ADR-0002, amendment 2026-12-21).
 -- ACCT-04: keys by orgUuid, so an entry can never be read for another merchant.
 local _FLAT_PREFIX = "zettle:"
 
@@ -180,7 +182,7 @@ local function _cache_read(orgUuid)
   if LocalStorage.zettle and LocalStorage.zettle[orgUuid] ~= nil then
     return LocalStorage.zettle[orgUuid]
   end
-  -- 2. Flat-string fallback (cross-restart persistence per D-23c / AUTH-06)
+  -- 2. Flat-string fallback (D-23c / AUTH-06): used when the nested table is gone
   local raw = LocalStorage[_FLAT_PREFIX .. orgUuid]
   if type(raw) == "string" and #raw > 0 then
     local ok, parsed = pcall(function()

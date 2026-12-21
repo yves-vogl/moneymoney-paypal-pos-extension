@@ -9,6 +9,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Sicherheit
 
+- **Zugriffs-Token wird am Ende der Sitzung entfernt
+  ([#114](https://github.com/yves-vogl/moneymoney-paypal-pos-extension/issues/114)).**
+  Die Extension löscht das zwischengespeicherte Token im `LocalStorage`, sobald
+  MoneyMoney die Sitzung beendet, statt es bis zu zwei Stunden liegen zu lassen.
+  Es entstehen keine zusätzlichen Anfragen. Beendet MoneyMoney einen Lauf ohne
+  Sitzungsende, bleibt das Token bis zur nächsten Anmeldung oder zum Ablauf
+  liegen.
 - **Token-Cache folgt dem hinterlegten API-Key
   ([#114](https://github.com/yves-vogl/moneymoney-paypal-pos-extension/issues/114)).**
   Nach einer erfolgreichen Anmeldung enthält der Token-Cache im `LocalStorage`

@@ -14,7 +14,7 @@ Requirements for the v1.0.0 release. Each maps to roadmap phases (filled in duri
 - [ ] **AUTH-03**: An invalid API key produces a synchronous `LoginFailed` at add-account time (fail-fast profile-ping inside `InitializeSession2`) rather than a delayed error at first refresh
 - [ ] **AUTH-04**: Access tokens are cached in `LocalStorage` with `expires_at` and re-minted on cache miss (60 s pre-expiry guard); no refresh-token rotation
 - [ ] **AUTH-05**: The API key itself is never written to `LocalStorage`, never logged, never echoed in error messages — only MoneyMoney's credentials store holds it
-- [ ] **AUTH-06**: Token cache survives MoneyMoney restart (verified via Phase-1 probe Q5)
+- [ ] ~~**AUTH-06**: Token cache survives MoneyMoney restart (verified via Phase-1 probe Q5)~~ RETIRED 2026-12-21: `EndSession` now removes the cached token; nothing read it after the session (maintainer decision, #114, see ADR-0002)
 
 ### Account & Balance
 
@@ -176,7 +176,7 @@ Each v1 requirement maps to exactly one phase. Phase definitions live in `.plann
 | AUTH-03 | Phase 2 | Pending |
 | AUTH-04 | Phase 2 | Pending |
 | AUTH-05 | Phase 2 | Pending |
-| AUTH-06 | Phase 2 | Pending |
+| AUTH-06 | Phase 2 | Retired 2026-12-21 (see ADR-0002) |
 | ACCT-01 | Phase 2 | Pending |
 | ACCT-02 | Phase 2 | Pending |
 | ACCT-03 | Phase 4 | Done (Plan 04-03) |
